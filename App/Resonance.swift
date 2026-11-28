@@ -35,9 +35,11 @@ struct PracticeView: View {
     var body: some View {
         NavigationStack {
             List {
-                Picker("Session mode",selection:$calibrating) {
-                    Text("Practice").tag(false); Text("Calibration").tag(true)
-                }.pickerStyle(.segmented).disabled(session.active)
+                if session.hasLiveIntervals && !session.active {
+                    Picker("Session mode",selection:$calibrating) {
+                        Text("Practice").tag(false); Text("Calibration").tag(true)
+                    }.pickerStyle(.segmented)
+                }
                 Section {
                     if !session.active || (calibrating && !session.isPreview) {
                         Text(session.title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
@@ -67,11 +69,7 @@ struct PracticeView: View {
                             Text(patternSummary).font(.subheadline)
                         } else {
                             Text("Allow 21 minutes. Compare five breathing rates today, then repeat promising rates on another day.")
-                            Text("Calibration needs live beat intervals from your strap. Practice works without it.").font(.subheadline)
                             Text(session.signal).monospacedDigit()
-                            if !session.hasLiveIntervals {
-                                Button("Connect strap") {session.strap.connect()}
-                            }
                         }
                         Button(calibrating ? "Start calibration" : "Start practice") {start(calibrating)}
                             .disabled(calibrating && !session.hasLiveIntervals)
@@ -88,11 +86,21 @@ struct PracticeView: View {
                     PracticeTraceSection(trace:session.practiceTrace,theme:theme,paused:session.paused)
                 }
                 if !calibrating || session.active {
-                  Section("Polar H9 / H10") {
-                    Text(session.signal).monospacedDigit()
-                    Button("Connect strap") {session.strap.connect()}
-                    if !calibrating {Toggle("Show live heart chart",isOn:$showPracticeTrace)}
-                  }
+                    Section("Polar H9 / H10") {
+                        if !session.hasLiveIntervals && !calibrating {
+                            Text("Connect a chest strap for live heart rate, heart rate variability (HRV), and breathing pace calibration.")
+                                .font(.subheadline)
+                        }
+                        if session.signal != "Strap disconnected" || calibrating {
+                            Text(session.signal).monospacedDigit()
+                        }
+                        if !session.hasLiveIntervals && !session.strap.isConnectingOrConnected {
+                            Button(calibrating ? "Reconnect strap" : "Connect strap") {session.strap.connect()}
+                        }
+                        if session.hasLiveIntervals && !calibrating {
+                            Toggle("Show live heart chart",isOn:$showPracticeTrace)
+                        }
+                    }
                 }
                 if !session.active {
                     Section("Sound") {
@@ -192,8 +200,12 @@ struct PracticeView: View {
         .tint(theme.accent)
         .preferredColorScheme(theme.isDark ? .dark : .light)
         .onChange(of:calibrating) { _,_ in session.title="Ready";session.error="" }
+        .onChange(of:session.hasLiveIntervals) { _,ready in
+            if !ready && !session.active { calibrating=false }
+        }
         .onChange(of:session.active) { _,active in
             if active {focus = .pause} else if session.isPreview {focus = .preview}
+            if !active && !session.hasLiveIntervals { calibrating=false }
         }
     }
     private var patternSummary: String {

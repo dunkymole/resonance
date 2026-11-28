@@ -46,6 +46,15 @@ async function main(){
   await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
   const browser=await chromium.launch();
   try{
+    const phone=await browser.newContext(devices['iPhone 13']);
+    const unsupported=await phone.newPage();
+    await unsupported.addInitScript(()=>Object.defineProperty(navigator,'bluetooth',{value:undefined}));
+    await unsupported.goto('http://127.0.0.1:'+server.address().port+'/');
+    for(const id of ['calibration','calibrationProgress','strapPanel','connect'])
+      assert.equal(await unsupported.locator('#'+id).isVisible(),false,'unsupported browser hides '+id);
+    await unsupported.click('#start');
+    await unsupported.waitForFunction(()=>run?.mode==='Practice' && !player.paused);
+    await unsupported.click('#stop');await phone.close();
     for(const options of [{},devices['Pixel 7']]){
       const context=await browser.newContext(options), page=await context.newPage(), errors=[];
       page.on('pageerror',e=>errors.push(e.message));
@@ -83,37 +92,36 @@ async function main(){
       await page.goto('http://127.0.0.1:'+server.address().port+'/');
       await require('./themes.cjs')(page);
       assert.equal(await page.locator('#endCue').isChecked(),false,'end sound is opt-in');
-      await page.click('#calibration');
-      assert(await page.locator('#calPrep').isVisible());
-      assert.match(await page.textContent('#calPrep'),/different days|two days/i);
-      assert(await page.locator('#start').isDisabled(),'disconnected calibration cannot start');
+      for(const id of ['modePicker','calibration','calPrep','calibrationProgress'])
+        assert.equal(await page.locator('#'+id).isVisible(),false,'disconnected practice hides '+id);
+      assert(await page.locator('#strapPanel #connect').isVisible(),'supported browsers offer optional strap connection');
       await page.click('#audition');await page.waitForFunction(()=>run?.preview && !player.paused);
       assert.equal(await page.evaluate(()=>document.activeElement.id),'stop');
       assert.equal(await page.textContent('#clockLabel'),'Preview remaining');
       await page.click('#stop');
       assert.equal(await page.evaluate(()=>document.activeElement.id),'audition');
       assert.equal(await page.textContent('#phase'),'Preview stopped');
-      await page.click('#strapFree');
-      assert.equal(await page.textContent('#phase'),'Ready');
-      assert.equal(await page.locator('#practice').getAttribute('aria-pressed'),'true');
       assert(await page.locator('#start').isEnabled(),'practice works without a strap');
-      await page.click('#calibration');
       await page.evaluate(()=>{window.earlyHeart=true;});
       await page.getByText('Connect strap',{exact:true}).click();
       await page.waitForFunction(()=>document.querySelector('#signal').textContent.includes('62 bpm'));
-      assert(await page.locator('#start').isDisabled(),'heart rate alone is insufficient for calibration');
+      assert.equal(await page.locator('#calibration').isVisible(),false,'heart rate alone does not reveal calibration');
       assert.equal(await page.textContent('#signal'),'Connected · 62 bpm');
       await page.evaluate(()=>window.emitHeart([20,62,0,4]));
-      assert(await page.locator('#start').isDisabled(),'poor electrode contact cannot qualify a beat');
+      assert.equal(await page.locator('#calibration').isVisible(),false,'poor electrode contact cannot qualify a beat');
       await page.evaluate(()=>window.emitHeart([16,63,0,4]));
+      await page.click('#calibration');
+      assert(await page.locator('#calPrep').isVisible());
+      assert.match(await page.textContent('#calPrep'),/different days|two days/i);
       assert(await page.locator('#start').isEnabled(),'a real-format measured interval enables calibration');
       assert.equal(await page.evaluate(()=>calibrationReady(performance.now()+7000)),false,'readiness expires with stale beats');
       assert.equal(await page.textContent('#signal'),'Connected · 63 bpm');
       await page.evaluate(()=>window.emitHeart([0,63]));
       assert.equal(await page.textContent('#signal'),'Connected · 63 bpm');
       await page.getByText('Disconnect strap',{exact:true}).click();
-      assert(await page.locator('#start').isDisabled());
-      await page.click('#practice');
+      assert.equal(await page.locator('#calibration').isVisible(),false);
+      assert.equal(await page.locator('#calibrationProgress').isVisible(),false);
+      assert.equal(await page.textContent('#start'),'Start practice','idle disconnect returns to practice');
       await page.getByText('Reconnect strap',{exact:true}).click();
       assert.equal(await page.evaluate(()=>window.chooserCalls),1);
       await page.reload();
@@ -284,6 +292,7 @@ async function main(){
         });
       }),0,'previews and regular practice must leave no saved session');
       assert.equal(await page.locator('#calibrationProgress').isVisible(),false);
+      await page.evaluate(()=>window.emitHeart([16,70,0,4]));
       await page.click('#calibration');assert(await page.locator('#calibrationProgress').isVisible());
       assert.equal(await duration.isVisible(),false);
       assert.equal(await page.locator('#review').isVisible(),false);
@@ -300,6 +309,10 @@ async function main(){
       });
       assert((await page.evaluate(()=>window.spoken)).some(text=>text.includes('6.5 breaths per minute')));
       assert.match(await page.textContent('#guide'),/trial 1 of 5.*6\.5/i);
+      await page.evaluate(()=>window.dropStrap());
+      assert.equal(await page.evaluate(()=>run?.mode),'Calibration','active calibration survives loss of the strap');
+      assert(await page.locator('#skip').isVisible());
+      assert(await page.locator('#connect').isVisible(),'an active calibration can reconnect');
       await page.click('#skip');await page.locator('#ratings select').selectOption('2');await page.click('#stop');
       await page.waitForFunction(()=>calibrations.length===1 && calibrations[0].stages.length===4 && calibrations[0].stages[3].outcome==='stopped');
       await page.evaluate(()=>navigator.serviceWorker.ready);
@@ -316,6 +329,9 @@ async function main(){
           await storeCalibration({id,mode:'Calibration',started:day+'T12:00:00Z',localDay:day,ratings:{5:4,6:4},stages});
         }
       });
+      assert.equal(await page.locator('#calibration').isVisible(),false,'saved sessions alone do not reveal calibration');
+      await page.getByText('Reconnect strap',{exact:true}).click();
+      await page.evaluate(()=>window.emitHeart([16,70,0,4]));
       await page.click('#calibration');
       assert.deepEqual(await page.evaluate(()=>selectedCalibrations().map(s=>s.localDay)),['2026-01-08','2026-01-01']);
       await page.click('#review');await page.click('#savePace');

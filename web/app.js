@@ -1,6 +1,7 @@
 'use strict';
 const el = id => document.getElementById(id);
 const fields = ['inhale','holdIn','exhale','holdOut','minutes'];
+const supportsStrap=typeof navigator.bluetooth?.requestDevice==='function';
 const player = new Audio();
 const livePracticeChart=setupPracticeChart();
 // Coordinate browser tabs so an older preview cannot sound underneath a new one.
@@ -65,6 +66,8 @@ function practiceGuide(){
   return el('tone').value==='rainstick'?'Breathe in as the beads grow brighter. Breathe out as they grow softer and lower.':'Breathe in as the tone rises. Breathe out as it falls.';
 }
 function modeView(next){
+  if(next==='Calibration' && !run && !calibrationReady() &&
+     !(mode==='Calibration' && subscription?.device.gatt.connected))next='Practice';
   mode=next;const cal=mode==='Calibration';
   if(cal)livePracticeChart.hide();
   el('guide').textContent=cal?'21 minutes to settle, record your baseline and compare five breathing rates.':practiceGuide();
@@ -82,20 +85,28 @@ function calibrationReady(now=performance.now()){
   return !!(subscription?.ready && subscription.device.gatt.connected &&
     subscription.lastRR!=null && now-subscription.lastRR<=6000);
 }
-function updateCalibrationReadiness(now=performance.now()){
-  if(mode!=='Calibration'||run)return;
+let readinessState='';
+function updateCalibrationReadiness(now=performance.now(),force=false){
   const ready=calibrationReady(now);
+  const connected=!!subscription?.device.gatt.connected;
+  const state=ready?'ready':connected?'waiting':'disconnected';
+  if(!force && readinessState===state)return;
+  readinessState=state;
+  if(!connected && mode==='Calibration' && !run){modeView('Practice');return;}
+  // Keep the selected calibration workflow stable through short signal gaps.
+  el('modePicker').hidden=!(ready || mode==='Calibration');
+  el('strapIntro').hidden=connected;
+  if(mode!=='Calibration'||run)return;
   el('start').disabled=el('repeat').disabled=!ready;
-  const text=ready?'Beat intervals received. Ready to calibrate.':
-    !navigator.bluetooth?'Calibration requires a browser or app with Bluetooth strap support.':
-    subscription?.device.gatt.connected?'Waiting for beat intervals from your strap.':
-    'Connect your strap to measure beat intervals during calibration.';
+  const text=ready?'Beat intervals received. Ready to calibrate.':'Waiting for beat intervals from your strap.';
   if(el('calReadiness').textContent!==text)el('calReadiness').textContent=text;
 }
 function controls(){
   const cal=mode==='Calibration',prep=cal&&!run,active=!!run&&!run.preview;
   const slot=el(prep?'calStrapSlot':'practiceStrapSlot');
   if(el('strapPanel').parentElement!==slot)slot.append(el('strapPanel'));
+  el('practiceStrapSlot').hidden=!supportsStrap||prep;
+  el('practiceStrapSlot').parentElement.hidden=!supportsStrap&&active;
   el('calPrep').hidden=!prep;
   el('calibrationProgress').hidden=!prep;
   el('ratings').hidden=!cal||!!run?.preview;
@@ -113,7 +124,7 @@ function controls(){
   el('settings').querySelector('fieldset').disabled=!!run || mode==='Calibration';
   el('skip').hidden=!run || !run.stages[stageIndex].rate;
   el('pause').textContent=player.paused?'Resume':'Pause';
-  updateCalibrationReadiness();
+  updateCalibrationReadiness(performance.now(),true);
 }
 function wave(stages){
   const samples=stages.reduce((sum,s)=>sum+Math.round(s.seconds*audioHz),0);
@@ -436,7 +447,6 @@ for(const id of ['tone','bed','level']){
 }
 el('guide').textContent=practiceGuide();
 Promise.all([loadSound(guidanceRecording(el('tone').value)),loadSound(el('bed').value)]).catch(()=>{});
-if(!navigator.bluetooth){el('connect').disabled=true;el('signal').textContent=/CriOS/.test(navigator.userAgent)?'Chrome on iPhone and iPad supports audio practice only. To record strap data on iPhone, use the native Resonance app.':'Audio practice is available. To record strap data, use a browser with Web Bluetooth or the native iPhone app.';}
 el('stop').onclick=()=>finish('stopped');player.onended=()=>finish('completed');
 player.onpause=()=>{if(run&&!player.ended){livePracticeChart.pause(player.currentTime);run.stages[stageIndex].interrupted=true;controls();if('speechSynthesis'in window)speechSynthesis.cancel();}};
 player.onplay=()=>{livePracticeChart.resume(player.currentTime);controls();if(audioFocus)audioFocus.postMessage('playing');};

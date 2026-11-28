@@ -34,6 +34,7 @@ final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     var status: (String) -> Void = { _ in }
     var receive: (Data) -> Void = { _ in }
     var signalLost: () -> Void = {}
+    var isConnectingOrConnected: Bool {device?.state == .connecting || device?.state == .connected}
     func connect() {
         scanning = true
         if central == nil { central = CBCentralManager(delegate: self, queue: .main) }

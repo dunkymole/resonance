@@ -165,6 +165,7 @@ pre { white-space: pre-wrap; font: inherit; }
 @media (min-width: 48rem) {
   main:has(#soundSettings[hidden]) { grid-template-columns: minmax(0,1fr) minmax(16rem,28%); }
   main:has(#soundSettings[hidden]) .orbit { width: min(24rem,100%); }
+  main:has(.panel[hidden]) { grid-template-columns: minmax(0,48rem); justify-content: center; }
 }
 @media (forced-colors: active) {
   .modes [aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -3px; }
