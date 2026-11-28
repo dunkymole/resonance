@@ -1,6 +1,11 @@
 import SwiftUI
 
 @main struct ResonanceApp: App {
+    init() {
+        if UserDefaults.standard.string(forKey:"tone") == "flute" {
+            UserDefaults.standard.set("bells",forKey:"tone")
+        }
+    }
     var body: some Scene { WindowGroup { PracticeView() } }
 }
 
@@ -65,7 +70,7 @@ struct PracticeView: View {
                 if !session.active {
                     Section("Sound") {
                         Picker("Guidance tone",selection:$tone) {
-                            Text("Handpan").tag("handpan"); Text("Warm keys").tag("keys"); Text("Breathy flute").tag("flute"); Text("Soft bells").tag("bells")
+                            Text("Soft bells").tag("bells"); Text("Handpan").tag("handpan"); Text("Warm keys").tag("keys")
                         }
                         Picker("Background loop",selection:$background) {
                             Text("Babbling stream").tag("stream"); Text("Ocean waves").tag("ocean")

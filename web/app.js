@@ -349,7 +349,13 @@ el('chooseStrap').onclick=()=>connect(true);
 restoreStrap();
 el('audition').onclick=()=>start(undefined,true);
 for(const id of ['tone','bed','level']){
-  try{const value=localStorage.getItem('resonance.'+id);if(value!==null)el(id).value=value;}catch{}
+  try{
+    const key='resonance.'+id, value=localStorage.getItem(key);
+    if(id==='tone' && value!==null && !Array.from(el(id).options).some(option=>option.value===value)){
+      el(id).value='bells';
+      localStorage.setItem(key,'bells');
+    }else if(value!==null){el(id).value=value;}
+  }catch{}
   el(id).onchange=()=>{
     try{localStorage.setItem('resonance.'+id,el(id).value);}catch{}
     if(run && run.preview){finish('stopped');start(undefined,true);}

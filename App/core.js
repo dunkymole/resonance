@@ -32,25 +32,67 @@ function ambience(kind){
   return soundSamples.get(kind);
 }
 const instruments={
-  handpan:{base:220,notes:[196,246.94],spacing:.7},
-  keys:{base:261.63,notes:[196,246.94,293.66],spacing:.35},
-  flute:{base:440,notes:[349.23,440],spacing:.58},
-  bells:{base:392,notes:[392,523.25],spacing:.9}
+  handpan:{base:220,notes:[196,246.94],spacing:.7,attack:.025,release:.5,gain:.86},
+  keys:{base:261.63,notes:[196,246.94,293.66],spacing:.35,attack:.018,release:.4,gain:.75},
+  bells:{base:392,notes:[392,523.25],spacing:.9,attack:.045,release:.8,gain:.8}
 };
+// Smoothstep reaches both ends with zero slope. Apply it to the instrument
+// amplitude, never the background: the water continues through each breath.
+function smoothGain(x){
+  if(x>=1)return 1;
+  if(x<=0)return 0;
+  return x*x*(3-2*x);
+}
+function pcmAt(sample,pos){
+  const index=Math.floor(pos);
+  return sample[index]+(pos-index)*(sample[index+1]-sample[index]);
+}
+function strike(sample,note,settings,start,length,attack,release){
+  const ratio=note/settings.base;
+  // Extend only the resonant body of a note when it would run out before
+  // its successor. Keep its recorded attack and final decay intact.
+  const join=Math.floor(sample.length*.38), period=Math.floor(sample.length*.19);
+  const blend=Math.floor(period*.28), extra=Math.max(0,length*ratio-sample.length);
+  const repeats=Math.ceil(extra/period);
+  return i=>{
+    const age=i-start;
+    if(age<0)return 0;
+    const raw=age*ratio;
+    let pos=raw;
+    if(repeats && raw>=join)pos-=Math.min(repeats,1+Math.floor((raw-join)/period))*period;
+    if(pos>=sample.length-1)return 0;
+    let value=pcmAt(sample,pos);
+    if(repeats && raw<join+(repeats-1)*period && pos>=join-blend){
+      const mix=smoothGain((pos-join+blend)/blend);
+      value+=(pcmAt(sample,pos-period)-value)*mix;
+    }
+    const tail=(sample.length-1-pos)/ratio;
+    return value*smoothGain(age/attack)*smoothGain(tail/release);
+  };
+}
 function cycle(pattern,voice='bells'){
-  const settings=instruments[voice], sample=ambience(voice), result=[];
+  const settings=instruments[voice];
+  if(!settings)throw Error('Unknown guidance tone: '+voice);
+  const sample=ambience(voice), result=[];
+  let endTime=0;
   for(const phase of phases(pattern)){
     const notes=phase.name==='Inhale'?settings.notes:phase.name==='Exhale'?settings.notes.slice().reverse():[settings.base];
-    const count=Math.round(phase.seconds*audioHz), spacing=Math.min(settings.spacing,phase.seconds/(notes.length+1));
+    endTime+=phase.seconds;
+    const count=Math.round(endTime*audioHz)-result.length;
+    const spacing=Math.min(phase.seconds/(notes.length+.5),
+      Math.max(settings.spacing,phase.seconds*.52/Math.max(1,notes.length-1)));
+    const attack=Math.min(settings.attack,phase.seconds/12)*audioHz;
+    const release=Math.min(settings.release,phase.seconds*.38)*audioHz;
+    const strikes=notes.map((note,k)=>{
+      const start=Math.round(k*spacing*audioHz);
+      const length=k===notes.length-1?count-start:Math.min(count-start,(spacing+.4)*audioHz);
+      return strike(sample,note,settings,start,length,attack,release);
+    });
     for(let i=0;i<count;i++){
       let value=0;
-      for(let k=0;k<notes.length;k++){
-        const pos=(i-k*spacing*audioHz)*notes[k]/settings.base;
-        if(pos<0 || pos>=sample.length-1)continue;
-        const index=Math.floor(pos);
-        value+=sample[index]+(pos-index)*(sample[index+1]-sample[index]);
-      }
-      result.push(Math.round(value*Math.min(1,(count-1-i)/(audioHz*.09))));
+      for(const render of strikes)value+=render(i);
+      const gain=settings.gain*smoothGain((count-1-i)/release);
+      result.push(Math.round(value*gain)||0);
     }
   }
   return result;

@@ -79,6 +79,11 @@ async function main(){
       await page.evaluate(()=>window.emitHeart([16,67,0,4,128,3]));
       assert.match(await page.textContent('#signal'),/67 bpm.*2 RR/);
       assert.equal(await page.inputValue('#tone'),'bells');
+      await page.evaluate(()=>localStorage.setItem('resonance.tone','flute'));
+      await page.reload();
+      assert.equal(await page.inputValue('#tone'),'bells');
+      assert.equal(await page.evaluate(()=>localStorage.getItem('resonance.tone')),'bells');
+      assert.equal(await page.locator('#tone option[value=flute]').count(),0);
       assert.deepEqual(await Promise.all(['#inhale','#exhale'].map(id=>page.inputValue(id))),['4','6']);
       const duration=page.locator('#minutes');
       await duration.focus();await duration.press('End');
@@ -102,7 +107,7 @@ async function main(){
       await page.selectOption('#bed','rain');
       await page.click('#audition');await page.waitForFunction(()=>!player.paused && player.currentTime>0);
       assert.equal(await page.locator('#timeline').isVisible(),true);
-      await page.selectOption('#tone','flute');await page.waitForFunction(()=>run && run.preview && !player.paused && run.sound.tone==='flute');
+      await page.selectOption('#tone','keys');await page.waitForFunction(()=>run && run.preview && !player.paused && run.sound.tone==='keys');
       await page.selectOption('#tone','handpan');
       await page.waitForFunction(()=>run && run.preview && !player.paused && run.sound.tone==='handpan');
       await page.selectOption('#tone','bells');

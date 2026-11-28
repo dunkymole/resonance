@@ -10,6 +10,6 @@ The following recordings have their own licenses. Resonance converts them to mon
 | Ocean waves | [oceanwavescrushing.wav by Luftrum](https://freesound.org/people/Luftrum/sounds/48412/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Soft rain | [rain ambience by alex36917](https://freesound.org/people/alex36917/sounds/524605/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Rainforest birds & insects | [Jungle, Tropical birds and insects by myrinvp](https://freesound.org/people/myrinvp/sounds/423711/) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| Warm keys, breathy flute and soft bells | [Versilian Studios Chamber Orchestra 2 Community Edition](https://github.com/sgossner/VSCO-2-CE), using Upright Nr1, Flute and Glock | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Warm keys and soft bells | [Versilian Studios Chamber Orchestra 2 Community Edition](https://github.com/sgossner/VSCO-2-CE), using Upright Nr1 and Glock | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
 The stream, rain and ocean excerpts come from [Blanket Web](https://github.com/mkalmousli/blanket-web), based on [Blanket](https://github.com/rafaelmardojai/blanket/blob/master/SOUNDS_LICENSING.md). Porrumentzio edited the rain and ocean recordings for Blanket. The rainforest excerpt comes from [Island](https://github.com/StarKnightt/island/blob/master/CREDITS.md).

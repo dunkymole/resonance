@@ -4,10 +4,37 @@ const {cycle,ambience,audioHz,breathPosition,phaseAt,parseHR,plan,analyze,compar
 assert.deepStrictEqual(parseHR([0x1f,44,1,0,0,0,4,128,3]),{bpm:300,contact:true,rr:[1024,896]});
 assert.deepStrictEqual(parseHR([0,50]).rr,[]);
 assert.throws(()=>parseHR([16,60,7]));
-for(const voice of ['keys','flute','bells','handpan']){
+const voices=['keys','bells','handpan'];
+assert.throws(()=>cycle([1,0,1,0],'flute'),/Unknown guidance tone/);
+for(const voice of voices){
  const samples=cycle([2.1,0,3.2,0],voice);
  assert.strictEqual(samples.length,5.3*audioHz);
  assert(samples.every(n=>Math.abs(n)<16000));assert.strictEqual(samples[0],0);
+ // Each retained voice must sound inside even the shortest supported phases,
+ // and reach digital silence on both sides of every repeated-cycle seam.
+ for(const pattern of [[.5,.1,.5,.1],[4,0,6,0],[15,10,15,10],[30/6.5,0,30/6.5,0]]){
+   const pcm=cycle(pattern,voice);
+   let total=0,start=0;
+   for(const seconds of pattern.filter(Boolean)){
+     total+=seconds;
+     const end=Math.round(total*audioHz);
+     assert.equal(pcm[start],0);assert.equal(pcm[end-1],0);
+     const energy=(a,b)=>Math.sqrt(pcm.slice(a,b).reduce((sum,v)=>sum+v*v,0)/(b-a));
+     assert(energy(start,end)>50,'audible '+voice);
+     const edge=Math.min(36,Math.floor((end-start)/30));
+     if(seconds>=4){
+       const ring=energy(end-Math.round(.75*audioHz),end-Math.round(.5*audioHz));
+       const fading=energy(end-Math.round(.30*audioHz),end-Math.round(.15*audioHz));
+       const tail=energy(end-Math.round(.05*audioHz),end-Math.round(.025*audioHz));
+       assert(ring>20 && fading>1 && tail<fading*.25,'measured release into boundary: '+voice);
+     }
+     assert(energy(start,start+edge)<.1*energy(start,end),'soft entry '+voice);
+     assert(energy(end-edge,end)<.1*energy(start,end),'soft release '+voice);
+     assert(Math.abs(pcm[start+1])+Math.abs(pcm[end-2])<=2,'smooth splice '+voice);
+     start=end;
+   }
+   assert.equal(pcm.length,Math.round(total*audioHz));
+ }
 }
 for(const kind of ['stream','rain','forest','ocean']){
  const bed=ambience(kind);assert(bed.length>=20*audioHz);
@@ -15,7 +42,7 @@ for(const kind of ['stream','rain','forest','ocean']){
  assert(bed.some(n=>Math.abs(n)>500));assert(bed.every(n=>Math.abs(n)<16000));
 }
 const pos=breathPosition([2,1,3,0],2.5);
-const solos=['keys','flute','bells','handpan'].map(v=>cycle([3,0,3,0],v));
+const solos=voices.map(v=>cycle([3,0,3,0],v));
 for(let i=0;i<solos.length;i++)for(let j=0;j<i;j++){
  let dot=0,a=0,b=0;
  for(let k=0;k<solos[i].length;k++){dot+=solos[i][k]*solos[j][k];a+=solos[i][k]**2;b+=solos[j][k]**2;}
