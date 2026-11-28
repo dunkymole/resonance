@@ -77,8 +77,14 @@ function shoreLevel(start,end){
  for(let i=first;i<last;i++)power+=surf[i]**2;
  return Math.sqrt(power/(last-first));
 }
-assert(shoreLevel(2.8,3.5)>shoreLevel(.5,1.2)*1.15,'incoming wash builds during inhale');
-assert(shoreLevel(4.8,5.8)>shoreLevel(8.3,9.3)*1.15,'outgoing wash recedes during exhale');
+assert(shoreLevel(3,4)>shoreLevel(.3,1.3)*1.15,'incoming wash builds during inhale');
+assert(shoreLevel(4,5)>shoreLevel(9,10)*1.15,'outgoing wash recedes during exhale');
+// All ten seconds follow one real wave, sample for sample at its original
+// speed. Only the seam back to the next inhale needs a crossfade.
+const ocean=ambience('ocean');
+for(let i=Math.round(.28*audioHz);i<surf.length;i++){
+ assert.equal(surf[i],ocean[14.75*audioHz+i],'shore recording diverged at sample '+i);
+}
 for(const kind of ['stream','rain','forest','ocean']){
  const bed=ambience(kind);assert(bed.length>=20*audioHz);
  assert(Math.abs(bed[0]-bed[bed.length-1])<2500,'loop boundary');

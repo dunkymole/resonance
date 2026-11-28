@@ -136,29 +136,46 @@ function rainstick(sample,phase,count){
 function guidanceRecording(voice){
   return voice==='shorewash'?'ocean':voice;
 }
-function shoreWash(sample,phase,count){
-  const inhale=phase.name==='Inhale',hold=phase.name.startsWith('Hold');
-  // In Luftrum's recording the wave at 12s breaks near 14s. Follow it up
-  // the beach and back down, keeping the stone and water sounds in forward time.
-  const from=hold?24:inhale?12.25:14.05;
-  const to=hold?25.6:inhale?14.05:15.65;
-  const audio=fitRecording(sample.slice(Math.round(from*audioHz),Math.round(to*audioHz)),count);
-  const attack=Math.max(1,Math.min(.035*audioHz,count*.12));
-  let water=0;
-  for(let i=0;i<count;i++){
-    const motion=smoothGain(i/Math.max(1,count-1));
-    // Round off the incoming swell, then reveal the brighter, grainy wash
-    // of the retreat. Keep some water audible beneath the next phase.
-    water+=(inhale?.35:.82)*(audio[i]-water);
-    const level=hold?.72:inhale?.72+.38*motion:1.06-.18*motion;
-    audio[i]=water*level*smoothGain(i/attack);
+function shoreWash(sample,parts){
+  // Play up to the crest on inhale and continue through it on exhale. Pick
+  // the earlier breaker for long exhalations so the retreat fits on tape.
+  const exhale=parts.find(p=>p.name==='Exhale');
+  const crest=Math.round((exhale && exhale.seconds>11 ? 13.95 : 18.75)*audioHz);
+  const splice=Math.round(.28*audioHz);
+  let end=0,elapsed=0;
+  const clips=parts.map(phase=>{
+    const start=end;
+    elapsed+=phase.seconds;
+    end=Math.round(elapsed*audioHz);
+    const count=end-start,hold=phase.name.startsWith('Hold');
+    const anchor=hold?24*audioHz:phase.name==='Inhale'?crest-count:crest;
+    const source=Math.max(0,Math.min(anchor,sample.length-count-splice));
+    return {start,count,source,level:hold?.65:1};
+  });
+  const output=new Array(end);
+  for(const [index,clip] of clips.entries()){
+    const previous=clips[(index+clips.length-1)%clips.length];
+    const tail=previous.source+previous.count;
+    // Most inhale/exhale joins already share a continuous piece of tape.
+    // Only crossfade when jumping to a different passage or changing level.
+    const blend=tail===clip.source && previous.level===clip.level?0:
+      Math.min(splice,Math.floor(clip.count/2),Math.floor(previous.count/2));
+    for(let i=0;i<clip.count;i++){
+      let value=sample[clip.source+i]*clip.level;
+      if(i<blend){
+        const outgoing=sample[tail+i]*previous.level;
+        value=outgoing+(value-outgoing)*smoothGain(i/blend);
+      }
+      output[clip.start+i]=Math.round(value);
+    }
   }
-  return audio;
+  return output;
 }
 function cycle(pattern,voice='bells'){
   const settings=instruments[voice];
   if(!settings && voice!=='rainstick' && voice!=='shorewash')throw Error('Unknown guidance tone: '+voice);
   const sample=ambience(guidanceRecording(voice)), parts=phases(pattern);
+  if(voice==='shorewash')return shoreWash(sample,parts);
   const duration=parts.reduce((sum,p)=>sum+p.seconds,0);
   const mix=new Float64Array(Math.round(duration*audioHz));
   let elapsed=0,end=0;
@@ -172,7 +189,7 @@ function cycle(pattern,voice='bells'){
     const release=Math.max(1,Math.round(Math.min(settings?settings.release:.45,
       phase.seconds*.42,nextPhase.seconds*.50)*audioHz));
     if(!settings){
-      const gesture=voice==='shorewash'?shoreWash(sample,phase,count+release):rainstick(sample,phase,count+release);
+      const gesture=rainstick(sample,phase,count+release);
       for(let i=0;i<gesture.length;i++){
         const gain=i<count?1:smoothGain((count+release-1-i)/release);
         mix[(start+i)%mix.length]+=gesture[i]*gain;
