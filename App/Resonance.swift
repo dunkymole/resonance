@@ -20,7 +20,6 @@ struct PracticeView: View {
     @AppStorage("haptics") private var haptics = false
     @AppStorage("completionChime") private var completionChime = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage("animateWithReducedMotion") private var animateWithReducedMotion = false
     private enum Focus: Hashable { case preview, pause }
     @AccessibilityFocusState private var focus: Focus?
     @AppStorage("practiceTheme") private var theme = PracticeTheme.tide
@@ -49,7 +48,7 @@ struct PracticeView: View {
                             BreathDial(pattern:pattern, progress:session.cycleProgress,
                                        phase:session.paused ? "Paused" : session.phase,
                                        secondsLeft:session.stageSecondsLeft, timeLabel:session.timeLabel,
-                                       showMotion:!reduceMotion || animateWithReducedMotion, theme:theme)
+                                       showMotion:!reduceMotion, theme:theme)
                         } else {
                             VStack(spacing:4) {
                                 Text(session.paused ? "Paused" : session.phase).font(.largeTitle.weight(.semibold))
@@ -124,9 +123,6 @@ struct PracticeView: View {
                             duration("Hold after exhale", $holdOut, 0...10)
                         }
                         Toggle("Haptic cues while unlocked",isOn:$haptics)
-                        if reduceMotion {
-                            Toggle("Animate the breathing dial",isOn:$animateWithReducedMotion)
-                        }
                     }
                     Section {
                         DisclosureGroup("What is resonance breathing?") {

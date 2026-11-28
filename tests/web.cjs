@@ -165,10 +165,10 @@ async function main(){
       await page.click('#audition');await page.waitForFunction(()=>!player.paused && run.preview);
       await page.emulateMedia({reducedMotion:'reduce'});
       assert.equal(await page.locator('#phaseMarker').isVisible(),false);
-      await page.selectOption('#dialMotion','full');
-      assert(await page.locator('#phaseMarker').isVisible(),'a full-dial choice overrides device motion preference');
-      await page.selectOption('#dialMotion','system');
+      assert.equal(await page.locator('#dialMotion').count(),0);
+      assert(await page.locator('#phase').isVisible());
       await page.emulateMedia({reducedMotion:'no-preference'});
+      assert(await page.locator('#phaseMarker').isVisible());
       const exactSolo=await page.evaluate(async()=>{
         const body=new DataView(await (await fetch(player.src)).arrayBuffer());
         const expected=cycle(run.stages[0].pattern,'bells');

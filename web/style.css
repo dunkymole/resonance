@@ -60,8 +60,6 @@ section, main > * { min-width: 0; }
 .panel :is(fieldset,label:last-child,p:last-child) { margin-bottom: 0; }
 .panel .end-option { display: flex; gap: .45rem; align-items: center; margin-block: .65rem; }
 .end-option input { width: 1.05rem; height: 1.05rem; }
-.dial-motion { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.dial-motion select { width: auto; }
 .app-footer { padding-bottom: 1.5rem; color: var(--muted); font-size: .94rem; }
 #soundCredits { max-width: 65ch; }
 #soundCredits summary { width: fit-content; cursor: pointer; padding: .55rem .25rem; }
@@ -143,11 +141,9 @@ input[type=range] { min-width: 0; max-width: 100%; min-height: 1.75rem; }
 #signal { color: var(--muted); font-variant-numeric: tabular-nums; }
 pre { white-space: pre-wrap; font: inherit; }
 .feedback:has(#ratings:is(:empty,[hidden])), [hidden] { display: none !important; }
-:root[data-dial-motion="steady"] .disc { transform: scale(.78) !important; }
-:root[data-dial-motion="steady"] #phaseMarker { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  :root:not([data-dial-motion="full"]) .disc { transform: scale(.78) !important; }
-  :root:not([data-dial-motion="full"]) #phaseMarker { display: none; }
+  .disc { transform: scale(.78) !important; }
+  #phaseMarker { display: none; }
 }
 @media (max-width: 47rem) {
   main { grid-template-columns: minmax(0,1fr); }
