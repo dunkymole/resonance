@@ -62,9 +62,14 @@ function grainWindow(start,end){
 }
 // Compare the two tilts at corresponding times so that variation in the
 // real recording cannot be mistaken for a change in cue direction.
-assert(grainWindow(4.3,4.8).brightness>grainWindow(.3,.8).brightness);
-assert(grainWindow(3.2,3.7).brightness>grainWindow(7.2,7.7).brightness);
-const handpan=cycle([4,0,4,0],'handpan'), pitches=[146.83,174.61,220,293.66];
+// The outgoing beads overlap at onset. Sample from the handoff through the
+// tail to check that the darker tilt stays recognisable at a similar level.
+for(const start of [.15,.5,1.5,2.5,3.4]){
+ const inhale=grainWindow(start,start+.15),exhale=grainWindow(4+start,4+start+.15);
+ assert(inhale.brightness>1.2*exhale.brightness,'rainstick phase colour at '+start+'s');
+ assert(exhale.rms>inhale.rms*.65 && exhale.rms<inhale.rms*1.5,'rainstick phase level at '+start+'s');
+}
+const handpan=cycle([4,0,4,0],'handpan'), pitches=[220,293.665,349.228,440];
 function prominentNote(start){
  const power=pitches.map(f=>{
    let c=0,s=0;
@@ -79,6 +84,19 @@ function prominentNote(start){
 for(const offset of [0,4]){
  const heard=[.1,.86,1.82,2.7].map(time=>prominentNote(offset+time));
  assert.deepEqual(heard,offset===0?[0,1,2,3]:[3,2,1,0]);
+}
+// After the previous strike's short release, each ascending note should
+// still match its own recorded waveform at the original playback speed.
+const handpanBank=ambience('handpan'),slot=handpanBank.length/pitches.length;
+for(const [index,onset] of [0,.76,1.72,2.6].entries()){
+ let dot=0,sourcePower=0,cuePower=0;
+ // Skip the long exhale tail that wraps over the first inhale strike.
+ const cycleOffset=index===0?4+2.6:onset;
+ for(let i=Math.round(.20*audioHz);i<Math.round(.28*audioHz);i++){
+   const source=handpanBank[index*slot+i],cue=handpan[Math.round(cycleOffset*audioHz)+i];
+   dot+=source*cue;sourcePower+=source*source;cuePower+=cue*cue;
+ }
+ assert(dot/Math.sqrt(sourcePower*cuePower)>.98,'recorded handpan strike '+index);
 }
 for(const kind of ['stream','rain','forest','ocean']){
  const bed=ambience(kind);assert(bed.length>=20*audioHz);

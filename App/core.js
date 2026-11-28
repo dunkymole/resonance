@@ -32,7 +32,7 @@ function ambience(kind){
   return soundSamples.get(kind);
 }
 const instruments={
-  handpan:{base:220,notes:[146.83,174.61,220,293.66],onsets:[0,.19,.43,.65],weights:[1,.68,.84,.78],attack:.035,release:1.2,gain:.78},
+  handpan:{base:220,notes:[220,293.665,349.228,440],recordedNotes:true,onsets:[0,.19,.43,.65],weights:[1,.75,.85,.78],attack:.002,release:1.2,gain:.78},
   keys:{base:261.63,notes:[196,246.94,293.66],spacing:.35,attack:.018,release:.4,gain:.75},
   bells:{base:392,notes:[392,523.25],spacing:.9,attack:.045,release:.8,gain:.8}
 };
@@ -51,18 +51,24 @@ function pcmAt(sample,pos){
 // Align the loop to the instrument's pitch and blend its edges so the
 // resonance is continuous, including on long breaths and holds.
 function strike(sample,note,settings,attack){
-  const ratio=note/settings.base;
-  const join=Math.floor(sample.length*.36);
-  const wavelength=audioHz/settings.base;
-  const period=Math.round(sample.length*.16/wavelength)*wavelength;
+  // The handpan bank contains one equal-length recording per note, in pitch
+  // order. Playing each at native speed preserves the shell's resonances.
+  const length=settings.recordedNotes?sample.length/settings.notes.length:sample.length;
+  const offset=settings.recordedNotes?settings.notes.indexOf(note)*length:0;
+  const pitch=settings.recordedNotes?note:settings.base;
+  const ratio=note/pitch;
+  const join=settings.recordedNotes?Math.round(.48*audioHz):Math.floor(length*.36);
+  const wavelength=audioHz/pitch;
+  const loopLength=settings.recordedNotes ? .17*audioHz : length*.16;
+  const period=Math.round(loopLength/wavelength)*wavelength;
   const blend=period*.28;
   return age=>{
     const raw=age*ratio;
     const pos=raw<join?raw:join-period+(raw-join)%period;
-    let value=pcmAt(sample,pos);
+    let value=pcmAt(sample,offset+pos);
     if(pos>join-blend){
       const mix=smoothGain((pos-join+blend)/blend);
-      value+=(pcmAt(sample,pos-period)-value)*mix;
+      value+=(pcmAt(sample,offset+pos-period)-value)*mix;
     }
     return value*smoothGain(age/attack);
   };
@@ -107,18 +113,30 @@ function fitRainstick(sample,count){
   return output;
 }
 function rainstick(sample,phase,count,result){
-  const audio=fitRainstick(sample,count);
   const inhale=phase.name==='Inhale',hold=phase.name.startsWith('Hold');
+  // Lower the whole recorded rattle by three semitones for exhale. Fit that
+  // recording to the requested phase separately so pitch never dictates pace.
+  let source=sample;
+  if(!inhale && !hold){
+    const speed=Math.pow(2,-3/12);
+    source=new Float64Array(Math.floor((sample.length-1)/speed)+1);
+    for(let i=0;i<source.length;i++){
+      const position=i*speed,index=Math.floor(position),fraction=position-index;
+      source[i]=sample[index]+fraction*(sample[Math.min(index+1,sample.length-1)]-sample[index]);
+    }
+  }
+  const audio=fitRainstick(source,count);
   const attack=Math.max(1,Math.min(count*.1,.012*audioHz));
   let filtered=0;
   for(let i=0;i<count;i++){
     const x=i/Math.max(1,count-1);
-    // A subtle opening or closing of the high frequencies distinguishes the two tilts.
-    const brightness=hold?.66:inhale?.48+.47*x:.95-.47*x;
+    // Keep the light, close bead rattle on inhale. Exhale sounds rounder
+    // from its first impact and softens further as the beads settle.
+    const brightness=hold?.66:inhale?.78+.18*x:.84-.08*x;
     filtered+=brightness*(audio[i]-filtered);
     // The shared phase handoff mixes the outgoing beads into the next tilt.
     // Leave the recorded decay intact here to avoid fading the tail twice.
-    const gain=(hold?.72:1.3)*smoothGain(i/attack);
+    const gain=(hold?.72:inhale?1.15:1.48)*smoothGain(i/attack);
     result.push(Math.round(filtered*gain)||0);
   }
 }
@@ -154,7 +172,9 @@ function cycle(pattern,voice='bells'){
     for(const [k,note] of notes.entries()){
       const onset=onsets[k], last=k===notes.length-1;
       const body=(last?count:onsets[k+1])-onset;
-      const tail=last?release:Math.min(release,Math.max(1,Math.round(body*.65)));
+      // Short overlaps between finger strikes keep the quiet high note clear.
+      const internalTail=settings.recordedNotes?Math.min(body*.65,.18*audioHz):body*.65;
+      const tail=last?release:Math.min(release,Math.max(1,Math.round(internalTail)));
       const render=strike(sample,note,settings,Math.max(1,Math.min(settings.attack*audioHz,body/6)));
       const gain=settings.gain*(settings.weights?settings.weights[k]:1);
       for(let age=0;age<body+tail;age++){

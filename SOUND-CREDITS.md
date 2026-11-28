@@ -1,11 +1,10 @@
 # Sound credits
 
-The handpan is an original synthesized cue with a short finger strike and decaying tuned-steel overtones.
-
-The following recordings have their own licenses. Resonance converts them to mono 12 kHz PCM, adjusts their levels and crossfades the ambience loops. Guidance cues use trimmed, softened and pitch-shifted instrument samples.
+The following recordings have their own licenses. Resonance converts them to mono 12 kHz PCM, adjusts their levels and crossfades the ambience loops.
 
 | Sound | Recording | License |
 | --- | --- | --- |
+| Handpan guidance | [FreePats Hang in D minor](https://freepats.zenvoid.org/ChromaticPercussion/hang.html), played by Mar and recorded by Gonzalo and Roberto at Medialab-Prado in July 2017. Resonance uses four individual strikes at their recorded pitches ([source samples](https://github.com/freepats/hang-D-minor/tree/fdeca2ec981ab374607f250bccb1452b531ac13a/samples)). | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Rainstick guidance | [Rainstick (Stereo) by benjammin2006](https://freesound.org/people/benjammin2006/sounds/235966/), a studio recording of a physical rainstick. Resonance uses one turn from the [mono edition in Kraken Isles](https://github.com/DanWahlin/kraken-isles/blob/main/public/audio/CREDITS.md), trimmed, filtered and level-adjusted. | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Babbling stream | [stream2.wav by gluckose](https://freesound.org/people/gluckose/sounds/333987/) | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Ocean waves | [oceanwavescrushing.wav by Luftrum](https://freesound.org/people/Luftrum/sounds/48412/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
