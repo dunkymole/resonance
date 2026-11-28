@@ -161,10 +161,14 @@ async function main(){
       await page.click('#calibration');assert(await page.locator('#calibrationProgress').isVisible());
       assert.equal(await duration.isVisible(),false);
       assert.equal(await page.locator('#review').isVisible(),false);await page.click('#start');
+      await page.waitForFunction(()=>!player.paused && player.currentTime>0);
       await page.evaluate(()=>{player.currentTime=182;});
-      await page.waitForFunction(()=>stageIndex===2 && !player.seeking && !player.paused);
+      await page.waitForFunction(()=>{
+        if(stageIndex!==2 || player.seeking || player.paused || player.currentTime<182)return false;
+        window.emitHeart([16,70,0,4,128,3]);
+        return run.stages[2].rawPackets.length>0;
+      });
       assert((await page.evaluate(()=>window.spoken)).some(text=>text.includes('6.5 breaths per minute')));
-      await page.evaluate(()=>window.emitHeart([16,70,0,4,128,3]));
       await page.click('#skip');await page.locator('#ratings select').selectOption('2');await page.click('#stop');
       await page.waitForFunction(()=>calibrations.length===1 && calibrations[0].stages.length===4 && calibrations[0].stages[3].outcome==='stopped');
       await page.evaluate(()=>navigator.serviceWorker.ready);
