@@ -55,14 +55,16 @@ struct PracticeView: View {
                 if !session.active {
                     Section("Sound") {
                         Picker("Guidance tone",selection:$tone) {
-                            Text("Warm keys").tag("keys"); Text("Breathy flute").tag("flute"); Text("Soft bells").tag("bells")
+                            Text("Handpan").tag("handpan"); Text("Warm keys").tag("keys"); Text("Breathy flute").tag("flute"); Text("Soft bells").tag("bells")
                         }
                         Picker("Background loop",selection:$background) {
-                            Text("Babbling stream").tag("stream"); Text("Soft rain").tag("rain")
+                            Text("Babbling stream").tag("stream"); Text("Ocean waves").tag("ocean")
+                            Text("Soft rain").tag("rain")
                             Text("Rainforest birds & insects").tag("forest"); Text("None").tag("off")
                         }
                         Slider(value:$backgroundLevel,in:0...1) {Text("Background volume")}
                         Button("Preview one breath") {start(false,preview:true)}
+                        Link("Sound credits",destination:URL(string:"https://github.com/dunkymole/resonance/blob/main/SOUND-CREDITS.md")!)
                     }
                     Section(calibrating ? "Guidance" : "Daily pattern") {
                         if !calibrating {

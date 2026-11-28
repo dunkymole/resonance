@@ -8,6 +8,14 @@ final class Core {
         let url = Bundle.main.url(forResource: "core", withExtension: "js")!
         js.evaluateScript(try! String(contentsOf: url, encoding: .utf8))
     }
+    func recording(_ name: String) -> [Int16]? {
+        if name == "off" {return [0]}
+        guard let url=Bundle.main.url(forResource:name,withExtension:"pcm",subdirectory:"Sounds"),
+              let data=try? Data(contentsOf:url), !data.isEmpty, data.count % 2 == 0 else {return nil}
+        var samples=[Int16](repeating:0,count:data.count/2)
+        _ = samples.withUnsafeMutableBytes {data.copyBytes(to:$0)}
+        return samples
+    }
     func call(_ name: String, _ args: [Any]) -> JSValue? {
         js.exception = nil
         let value = js.objectForKeyedSubscript(name)?.call(withArguments: args)

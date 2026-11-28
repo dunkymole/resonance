@@ -45,6 +45,8 @@ async function main(){
       const duration=page.locator('#minutes');
       await duration.focus();await duration.press('End');
       assert.equal(await page.textContent('#durationValue'),'60 min');
+      const labelBox=await page.locator('label[for=minutes]').boundingBox(),valueBox=await page.locator('#durationValue').boundingBox();
+      assert(valueBox.x-(labelBox.x+labelBox.width)>=16,'space between duration label and value');
       await page.reload();assert.equal(await duration.inputValue(),'60');
       await duration.focus();await duration.press('Home');
       assert.equal(await page.textContent('#durationValue'),'1 min');
@@ -57,6 +59,8 @@ async function main(){
       });
       assert.equal(exactSolo,true,'solo WAV must contain only the selected instrument');
       await page.click('#stop');
+      await page.selectOption('#bed','ocean');await page.click('#audition');
+      await page.waitForFunction(()=>run && !player.paused && run.sound.background==='ocean');await page.click('#stop');
       await page.selectOption('#bed','rain');
       await page.click('#audition');await page.waitForFunction(()=>!player.paused && player.currentTime>0);
       assert.equal(await page.locator('#timeline').isVisible(),true);

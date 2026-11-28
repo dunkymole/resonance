@@ -4,4 +4,4 @@
 
 .feedback:has(#ratings:is(:empty,[hidden])):has(#message:empty){display:none}
 
-#practiceDuration{max-width:19rem;margin:1rem auto;text-align:left}#durationValue{float:right;font-variant-numeric:tabular-nums}#practiceDuration input{display:block;width:100%;margin:.5rem 0;accent-color:#28645f}
+#practiceDuration{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:1.5rem;row-gap:.55rem;width:min(100%,19rem);margin:1.25rem auto;text-align:left}#durationValue{min-width:5ch;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}#practiceDuration input{grid-column:1/-1;width:100%;margin:0;accent-color:#28645f}

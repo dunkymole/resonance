@@ -20,89 +20,38 @@ function breathPosition(pattern, seconds) {
 }
 function phaseAt(pattern,seconds){return breathPosition(pattern,seconds).name;}
 const audioHz=12000;
-// Each renderer owns its pitches, excitation and envelope. The common layer
-// only clocks phases and fades boundaries; it produces no audible carrier.
-function keysVoice(p) {
-  const notes=p.name==='Inhale'?[164.81,220,277.18]:p.name==='Exhale'?[277.18,220,164.81]:[207.65];
-  const spacing=Math.min(.32,p.seconds*.18);
-  return t=>{
-    let sum=0;
-    notes.forEach((f,k)=>{
-      const age=t-k*spacing;
-      if(age<=0)return;
-      const a=2*Math.PI*f*age;
-      const body=.72*Math.sin(a)+.26*Math.sin(2.002*a)*Math.exp(-2.8*age)+.10*Math.sin(3.01*a)*Math.exp(-4*age);
-      sum+=body*(1-Math.exp(-age/.026))*Math.exp(-age/.53);
-    });
-    return 5200*sum;
-  };
-}
-function fluteVoice(p) {
-  const up=p.name==='Inhale', hold=p.name.startsWith('Hold');
-  let angle=0,noise=0,seed=7549;
-  return t=>{
-    const x=t/p.seconds, sweep=x*x*(3-2*x);
-    const f=hold?392:(up?349.23:440)*Math.pow(440/349.23,up?sweep:-sweep);
-    angle+=2*Math.PI*f*(1+.0025*Math.sin(2*Math.PI*4.6*t))/audioHz;
-    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-    noise=.62*noise+.38*(seed/2147483648-1);
-    const air=.12*noise, bore=Math.sin(angle+.18*Math.sin(2*angle));
-    const breath=Math.sin(Math.PI*x)**.65;
-    return 3400*breath*(bore+air);
-  };
-}
-function bellVoice(p) {
-  const notes=p.name==='Inhale'?[392,523.25]:p.name==='Exhale'?[523.25,392]:[466.16];
-  return t=>{
-    let sum=0;
-    notes.forEach((f,k)=>{
-      const age=t-k*Math.min(1.18,p.seconds*.38);
-      if(age<=0)return;
-      const a=2*Math.PI*f*age;
-      const resonance=.50*Math.sin(a)*Math.exp(-age/1.35)+.44*Math.sin(2.41*a)*Math.exp(-age/.61)+.16*Math.sin(3.74*a)*Math.exp(-age/.25);
-      sum+=resonance*(1-Math.exp(-age/.022));
-    });
-    return 4800*sum;
-  };
-}
-function cycle(pattern,voice='bells') {
-  const instruments={keys:keysVoice,flute:fluteVoice,bells:bellVoice};
-  const instrument=instruments[voice];
-  if(!instrument)throw Error('Unknown guidance instrument');
-  const samples=[];
-  for(const p of phases(pattern)){
-    const count=Math.round(p.seconds*audioHz), render=instrument(p);
-    const release=audioHz*Math.min(.16,p.seconds/3);
-    for(let i=0;i<count;i++)samples.push(Math.round(render(i/audioHz)*Math.min(1,(count-1-i)/release)));
-  }
-  return samples;
-}
-// Seeded procedural ambience has no recording or sample-pack dependencies.
+// Mono 12 kHz PCM. Hosts supply the selected field recording and instrument.
+const soundSamples=new Map([['off',[0]]]);
+function installSound(kind,samples){soundSamples.set(kind,samples);}
 function ambience(kind){
-  if(kind==='off')return [0];
-  const length=audioHz*17, overlap=audioHz, samples=new Float64Array(length+overlap);
-  let seed=91243,low=0,mid=0,ripple=0,angle=0,drop=0,freq=450;
-  const rand=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
-  for(let i=0;i<samples.length;i++){
-    const t=i/audioHz, white=2*rand()-1;
-    low+=.045*(white-low);mid+=.27*(white-mid);
-    if(rand()<.0016){drop=.4+.6*rand();freq=310+650*rand();}
-    angle+=2*Math.PI*freq*(1+.17*drop)/audioHz;drop*=.995;
-    ripple=.95*ripple+.05*drop*Math.sin(angle);
-    let v;
-    if(kind==='stream')v=1.8*low+.75*mid+.46*ripple;
-    else if(kind==='rain')v=(.47*white+.62*mid+.6*low)*(.82+.12*Math.sin(t*.85));
-    else{
-      const chirp=t%4.13, u=chirp%0.27;
-      const bird=chirp<.81 && u<.17?Math.sin(Math.PI*u/.17)**2*Math.sin(2*Math.PI*(1250*u+1150*u*u)):0;
-      v=1.2*low+.28*mid+.15*bird+.035*Math.sin(2*Math.PI*2200*t)*(1+Math.sin(29*t));
-    }
-    samples[i]=v*6200;
+  if(!soundSamples.has(kind) && typeof module!=='undefined'){
+    const data=require('fs').readFileSync(require('path').join(__dirname,'Sounds',kind+'.pcm'));
+    installSound(kind,new Int16Array(data.buffer,data.byteOffset,data.length/2));
   }
-  const result=new Array(length);
-  for(let i=0;i<length;i++){
-    const x=Math.min(1,i/overlap);
-    result[i]=Math.round(i<overlap?samples[length+i]*(1-x)+samples[i]*x:samples[i]);
+  if(!soundSamples.has(kind))throw Error('Missing sound: '+kind);
+  return soundSamples.get(kind);
+}
+const instruments={
+  handpan:{base:220,notes:[196,246.94],spacing:.7},
+  keys:{base:261.63,notes:[196,246.94,293.66],spacing:.35},
+  flute:{base:440,notes:[349.23,440],spacing:.58},
+  bells:{base:392,notes:[392,523.25],spacing:.9}
+};
+function cycle(pattern,voice='bells'){
+  const settings=instruments[voice], sample=ambience(voice), result=[];
+  for(const phase of phases(pattern)){
+    const notes=phase.name==='Inhale'?settings.notes:phase.name==='Exhale'?settings.notes.slice().reverse():[settings.base];
+    const count=Math.round(phase.seconds*audioHz), spacing=Math.min(settings.spacing,phase.seconds/(notes.length+1));
+    for(let i=0;i<count;i++){
+      let value=0;
+      for(let k=0;k<notes.length;k++){
+        const pos=(i-k*spacing*audioHz)*notes[k]/settings.base;
+        if(pos<0 || pos>=sample.length-1)continue;
+        const index=Math.floor(pos);
+        value+=sample[index]+(pos-index)*(sample[index+1]-sample[index]);
+      }
+      result.push(Math.round(value*Math.min(1,(count-1-i)/(audioHz*.09))));
+    }
   }
   return result;
 }

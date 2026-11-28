@@ -138,7 +138,26 @@ function finish(outcome){
   if(record.preview)last=saved[0]||null;
   controls();ratings();if(!record.preview)storeRecord(record);message(record.preview?'Preview ended.':'Session ended.');
 }
-function start(rates,preview=false){
+const pendingSounds=new Map();
+function loadSound(kind){
+  if(soundSamples.has(kind))return;
+  if(!pendingSounds.has(kind)){
+    const request=fetch('App/Sounds/'+kind+'.pcm').then(response=>{
+      if(!response.ok)throw Error('Could not load '+kind);
+      return response.arrayBuffer();
+    }).then(buffer=>installSound(kind,new Int16Array(buffer))).finally(()=>pendingSounds.delete(kind));
+    pendingSounds.set(kind,request);
+  }
+  return pendingSounds.get(kind);
+}
+let startRequest=0;
+async function start(rates,preview=false){
+  const request=++startRequest, selectedMode=mode, tone=el('tone').value, bed=el('bed').value;
+  if(!soundSamples.has(tone) || !soundSamples.has(bed)){
+    try{await Promise.all([loadSound(tone),loadSound(bed)]);}
+    catch(e){if(request===startRequest)message('Sound unavailable. Try again. '+e.message);return;}
+    if(request!==startRequest || mode!==selectedMode || tone!==el('tone').value || bed!==el('bed').value)return;
+  }
   if(run || ((preview||mode==='Practice')&&!el('settings').reportValidity()))return;
   const nums=fields.map(id=>Number(el(id).value)), now=new Date();
   const stages=preview?[{name:'Preview',pattern:nums.slice(0,4),seconds:nums.slice(0,4).reduce((a,b)=>a+b,0)}]:mode==='Calibration'?plan(rates):[{name:'Practice',pattern:nums.slice(0,4),seconds:nums[4]*60}];
@@ -234,7 +253,8 @@ for(const id of ['tone','bed','level']){
     if(run && run.preview){finish('stopped');start(undefined,true);}
   };
 }
-if(!navigator.bluetooth){el('connect').disabled=true;el('signal').textContent='Bluetooth unavailable here. Use Chrome on Windows, Android or Mac, or the native iPhone app.';}
+Promise.all([loadSound(el('tone').value),loadSound(el('bed').value)]).catch(()=>{});
+if(!navigator.bluetooth){el('connect').disabled=true;el('signal').textContent=/CriOS/.test(navigator.userAgent)?'Chrome on iPhone and iPad supports audio practice only. To record H10 beats on iPhone, use the native Resonance app.':'Audio practice is available. To record H10 beats, use a browser with Web Bluetooth or the native iPhone app.';}
 el('stop').onclick=()=>finish('stopped');player.onended=()=>finish('completed');
 player.onpause=()=>{if(run&&!player.ended){run.stages[stageIndex].interrupted=true;controls();if('speechSynthesis'in window)speechSynthesis.cancel();}};
 player.onplay=()=>{controls();if(audioFocus)audioFocus.postMessage('playing');};

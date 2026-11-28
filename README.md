@@ -14,11 +14,11 @@ A personal iPhone audio pacer with optional Polar H10 beat recording and guided 
 
 ### Listen and see the next phase
 
-Choose warm keys, breathy flute, or soft bells. Inhale moves from a lower note to a higher one and exhale reverses that interval. Pair any instrument with a babbling stream, soft rain, rainforest birds and insects, or silence. These are original synthesized, seamless loops. Background volume is independent of the cue. Use **Preview one breath** to try the combination before recording. The visual timeline shows each phase in proportion to its duration, a moving playhead, and the next transition in seconds. Pausing freezes the display.
+Choose soft bells, handpan, warm keys, or breathy flute. The handpan cue uses a rounded strike with a low pitched ring. Inhale moves from a lower note to a higher one and exhale reverses that interval. Pair any instrument with a babbling stream, ocean waves, soft rain, rainforest birds and insects, or silence. The app bundles field recordings and samples of an upright piano, flute and glockenspiel. [Sound sources and licenses](SOUND-CREDITS.md). Background volume is independent of the cue. Use **Preview one breath** to try the combination before recording. The visual timeline shows each phase in proportion to its duration, a moving playhead, and the next transition in seconds. Pausing freezes the display.
 
-Soft bells with a quiet stream is the default. [Eerola et al.](https://doi.org/10.3389/fpsyg.2013.00487) studied how musical cues influence perceived emotion. [Alvarsson et al.](https://doi.org/10.3390/ijerph7031036) compared a recording of water and birds with environmental noise after a stressor. Neither study tested these synthesized sounds, a therapeutic pitch, or an optimal inhalation melody.
+Soft bells with a quiet stream is the default. [Eerola et al.](https://doi.org/10.3389/fpsyg.2013.00487) studied how musical cues influence perceived emotion. [Alvarsson et al.](https://doi.org/10.3390/ijerph7031036) compared a recording of water and birds with environmental noise after a stressor. These studies informed the design. They did not test the app’s particular recordings or establish a best cue.
 
-Set the background to **None** to isolate an instrument. Warm keys play a short, damped three-note arpeggio; the breathy flute sustains a single moving note; soft bells strike twice with a ringing tail. In the web app, changing the tone during a preview restarts the selected mix. **Preview one breath** plays the selected mix.
+Set the background to **None** to isolate an instrument. Warm keys play three piano notes. Breathy flute plays two short articulated notes, and soft bells use two glockenspiel strikes with a ringing tail. In the web app, changing the tone during a preview restarts the selected mix. **Preview one breath** plays the selected mix.
 
 ### Install from Windows with a free Apple Account
 

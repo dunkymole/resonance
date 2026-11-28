@@ -81,8 +81,9 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         guard !stages.isEmpty else {error="Could not load calibration";return}
         isPreview = preview
         if preview { stages = [["name":"Preview","seconds":pattern.reduce(0,+),"pattern":pattern]] }
-        guard let bed = core.call("ambience",[background])?.toArray() as? [NSNumber], !bed.isEmpty else {error="Could not load soundscape";return}
-        ambienceSamples = bed.map(\.int16Value); bedOffset=0
+        guard let bed=core.recording(background), let instrument=core.recording(tone) else {error="Could not load soundscape";return}
+        _ = core.call("installSound",[tone,instrument])
+        ambienceSamples=bed; bedOffset=0
         started=Date(); id=UUID(); index=0; logs=[]; ratings=[:]; results=""; error=""
         active=true; paused=false
         playStage()

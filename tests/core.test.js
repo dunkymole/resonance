@@ -4,17 +4,18 @@ const {cycle,ambience,audioHz,breathPosition,phaseAt,parseHR,plan,analyze,compar
 assert.deepStrictEqual(parseHR([0x1f,44,1,0,0,0,4,128,3]),{bpm:300,contact:true,rr:[1024,896]});
 assert.deepStrictEqual(parseHR([0,50]).rr,[]);
 assert.throws(()=>parseHR([16,60,7]));
-for(const voice of ['keys','flute','bells']){
+for(const voice of ['keys','flute','bells','handpan']){
  const samples=cycle([2.1,0,3.2,0],voice);
  assert.strictEqual(samples.length,5.3*audioHz);
  assert(samples.every(n=>Math.abs(n)<16000));assert.strictEqual(samples[0],0);
 }
-for(const kind of ['stream','rain','forest']){
- const bed=ambience(kind);assert.equal(bed.length,17*audioHz);
+for(const kind of ['stream','rain','forest','ocean']){
+ const bed=ambience(kind);assert(bed.length>=20*audioHz);
+ assert(Math.abs(bed[0]-bed[bed.length-1])<2500,'loop boundary');
  assert(bed.some(n=>Math.abs(n)>500));assert(bed.every(n=>Math.abs(n)<16000));
 }
 const pos=breathPosition([2,1,3,0],2.5);
-const solos=['keys','flute','bells'].map(v=>cycle([3,0,3,0],v));
+const solos=['keys','flute','bells','handpan'].map(v=>cycle([3,0,3,0],v));
 for(let i=0;i<solos.length;i++)for(let j=0;j<i;j++){
  let dot=0,a=0,b=0;
  for(let k=0;k<solos[i].length;k++){dot+=solos[i][k]*solos[j][k];a+=solos[i][k]**2;b+=solos[j][k]**2;}

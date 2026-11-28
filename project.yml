@@ -8,7 +8,10 @@ targets:
     platform: iOS
     sources:
       - path: App
-        excludes: ["core.js", "Info.plist"]
+        excludes: ["core.js", "Info.plist", "Sounds"]
+      - path: App/Sounds
+        type: folder
+        buildPhase: resources
       - path: App/core.js
         buildPhase: resources
     settings:
