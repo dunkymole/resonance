@@ -102,9 +102,7 @@ input[type=range] { min-width: 0; max-width: 100%; min-height: 1.75rem; }
 .panel label:has(#level) { display: flex; align-items: center; gap: 1rem; }
 #level { flex: 1; }
 #audition { margin: .7rem .5rem 0 0; }
-#signal, #history { color: var(--muted); }
-.record { display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding-block: .55rem; }
-.record + .record { border-top: 1px solid var(--line); }
+#signal { color: var(--muted); }
 pre { white-space: pre-wrap; font: inherit; }
 .feedback:has(#ratings:is(:empty,[hidden])):has(#message:empty), [hidden] { display: none !important; }
 @media (max-width: 47rem) {

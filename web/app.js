@@ -10,7 +10,7 @@ if(audioFocus)audioFocus.onmessage=()=>{
   if(run.preview)finish('stopped');else{player.pause();message('Paused because Resonance started playing in another tab.');}
 };
 let mode='Practice', run=null, last=null, stageIndex=0, confirmed=null, repeatRates=[];
-let audioURL=null, sensor=null, reading=null, speakPhase='', saved=[];
+let audioURL=null, sensor=null, reading=null, calibrations=[];
 const database = new Promise((resolve,reject)=>{
   const req=indexedDB.open('resonance-sessions',1);
   req.onupgradeneeded=()=>req.result.createObjectStore('sessions',{keyPath:'id'});
@@ -18,25 +18,27 @@ const database = new Promise((resolve,reject)=>{
   req.onerror=()=>reject(req.error);
 });
 function message(text){el('message').textContent=text;}
-async function storeRecord(record){
+async function storeCalibration(record){
+  if(record.mode!=='Calibration' || record.preview)return;
   try {
     const db=await database;
     const tx=db.transaction('sessions','readwrite');
     tx.objectStore('sessions').put(record);
     await new Promise((ok,fail)=>{tx.oncomplete=ok;tx.onerror=()=>fail(tx.error);tx.onabort=()=>fail(tx.error);});
-    await loadHistory();
-  } catch(e){message('Could not save this session on this device. '+e.message);}
+    await loadCalibrations();
+  } catch(e){message('Could not save this calibration on this device. '+e.message);}
 }
-async function loadHistory(){
+async function loadCalibrations(){
   const db=await database;
   const records=await new Promise((ok,fail)=>{const req=db.transaction('sessions').objectStore('sessions').getAll();
     req.onsuccess=()=>ok(req.result);req.onerror=()=>fail(req.error);});
-  saved=records.sort((a,b)=>b.started.localeCompare(a.started)); historyView(saved);renderPair();
+  calibrations=records.filter(s=>s.mode==='Calibration' && !s.preview).sort((a,b)=>b.started.localeCompare(a.started));
+  renderPair();
 }
 function selectedCalibrations(){
   const pair=[], days=new Set();
-  for(const record of saved){
-    if(record.mode!=='Calibration' || record.preview || !record.stages.some(t=>t.rate && t.outcome==='completed') ||
+  for(const record of calibrations){
+    if(!record.stages.some(t=>t.rate && t.outcome==='completed') ||
        record.stages.some(t=>t.outcome==='active'||t.outcome==='pending'))continue;
     const day=record.localDay || record.started.slice(0,10);
     if(days.has(day))continue;
@@ -54,15 +56,6 @@ function renderPair(){
   el('review').hidden=pair.length<2;el('review').disabled=!!run;
   confirmed=null;el('report').textContent='';el('savePace').hidden=true;
   repeatRates=retest(pair);el('repeat').hidden=!repeatRates.length;el('repeat').disabled=!!run;
-}
-function historyView(records){
-  el('history').replaceChildren();
-  if(!records.length) el('history').textContent='Your saved sessions will appear here.';
-  for(const s of records){
-    const row=document.createElement('div');row.className='record';
-    row.textContent=new Date(s.started).toLocaleString()+' · '+s.mode;
-    el('history').append(row);
-  }
 }
 function announce(text){
   if('speechSynthesis' in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(text));}
@@ -83,7 +76,7 @@ function controls(){
   for(const id of ['tone','bed','level'])el(id).disabled=!!run&&!run.preview;
   for(const id of ['practice','calibration','start','repeat','savePace'])el(id).disabled=!!run;
   el('start').hidden=!!run;el('pause').hidden=el('stop').hidden=!run;
-  el('stop').textContent=run && run.preview?'Stop preview':'Stop & save';
+  el('stop').textContent=run && run.preview?'Stop preview':'Stop';
   el('settings').querySelector('fieldset').disabled=!!run || mode==='Calibration';
   el('skip').hidden=!run || !run.stages[stageIndex].rate;
   el('pause').textContent=player.paused?'Resume':'Pause';
@@ -124,19 +117,18 @@ function closeStage(outcome){
 function sync(){
   if(!run)return;
   while(stageIndex+1<run.stages.length && player.currentTime>=run.stages[stageIndex+1].offset){
-    closeStage('completed');stageIndex++;enter();storeRecord(run);
+    closeStage('completed');stageIndex++;enter();storeCalibration(run);
   }
 }
 function finish(outcome){
   if(!run)return;
   livePracticeChart.finish(player.currentTime);
-  sync();closeStage(outcome);const record=run;run=null;last=record;player.pause();
+  sync();closeStage(outcome);const record=run;run=null;player.pause();
   record.stages=record.stages.slice(0,stageIndex+1);el('timeline').hidden=true;el('next').textContent='';
   player.removeAttribute('src');player.load();URL.revokeObjectURL(audioURL);audioURL=null;
   if('speechSynthesis' in window)speechSynthesis.cancel();
   modeView(mode);el('phase').textContent='Finished';el('clock').textContent='';el('disc').style.transform='';
-  if(record.preview)last=saved[0]||null;
-  controls();ratings();if(!record.preview)storeRecord(record);message(record.preview?'Preview ended.':'Session ended.');
+  controls();ratings();if(record.mode==='Calibration' && !record.preview)storeCalibration(record);message(record.preview?'Preview ended.':'Session ended.');
 }
 const pendingSounds=new Map();
 function loadSound(kind){
@@ -166,7 +158,8 @@ async function start(rates,preview=false){
   const day=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
   run={schema:1,id:crypto.randomUUID(),mode,started:now.toISOString(),localDay:day,rrUnit:'1/1024 s',respiration:'commanded only',source:'Web Bluetooth H10 when available',ratings:{},stages};
   run.preview=preview;run.sound={tone:el('tone').value,background:el('bed').value,level:Number(el('level').value)};
-  last=run;stageIndex=0;speakPhase='';message('');el('report').textContent='';el('repeat').hidden=el('savePace').hidden=true;
+  if(mode==='Calibration' && !preview)last=run;
+  stageIndex=0;message('');el('report').textContent='';el('repeat').hidden=el('savePace').hidden=true;
   audioURL=URL.createObjectURL(wave(stages));player.src=audioURL;
   livePracticeChart.start(!preview && mode==='Practice'?stages[0].seconds:0);
   enter();player.play().catch(e=>{if(run)message('Audio could not start. Tap Resume. '+e.message);});controls();tick();
@@ -178,7 +171,7 @@ function ratings(){
     const select=document.createElement('select');
     ['Unrated','1 · uncomfortable','2','3','4','5 · easy'].forEach((name,i)=>select.add(new Option(name,String(i))));
     select.value=String(last.ratings[s.rate]||0);
-    select.onchange=()=>{last.ratings[s.rate]=Number(select.value);storeRecord(last);};label.append(select);box.append(label);
+    select.onchange=()=>{last.ratings[s.rate]=Number(select.value);storeCalibration(last);};label.append(select);box.append(label);
   }
 }
 function tick(){
@@ -193,8 +186,7 @@ function tick(){
   el('phase').textContent=player.paused?'Paused':phase;
   const left=Math.max(0,Math.ceil(s.seconds-t));
   el('clock').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
-  if(!player.paused && phase!==speakPhase && el('buzz').checked && navigator.vibrate)navigator.vibrate(40);
-  speakPhase=phase;let scale=.78;
+  let scale=.78;
   if(s.pattern){const [i,h,e]=s.pattern, p=t%s.pattern.reduce((a,b)=>a+b,0);
     const expansion=p<i?p/i:p<i+h?1:p<i+h+e?1-(p-i-h)/e:0;scale=.65+.35*expansion;}
   el('disc').style.transform='scale('+(el('visual').checked?scale:.78)+')';
@@ -262,9 +254,9 @@ function packet(event){
     data.contact===false?'H10 reports poor electrode contact. Moisten and adjust the strap.':
     data.bpm+' bpm · '+(data.rr.length?data.rr.length+' RR in last packet':'Heart rate received; no RR intervals in this packet'));
   if(!run || run.preview || player.paused || player.ended || player.seeking)return;
+  if(run.mode==='Practice'){livePracticeChart.packet(player.currentTime,data);return;}
   sync();const s=run.stages[stageIndex];
   s.rawPackets.push({...data,t:player.currentTime-s.offset,arrivalUptime:sub.lastPacket/1000,payloadHex:Array.from(bytes,n=>n.toString(16).padStart(2,'0')).join('')});
-  if(run.mode==='Practice')livePracticeChart.packet(player.currentTime,data);
 }
 function clearSubscription(){
   if(reading)reading.removeEventListener('characteristicvaluechanged',packet);
@@ -370,7 +362,7 @@ el('pause').onclick=()=>{if(player.paused)player.play().catch(e=>message(e.messa
 el('skip').onclick=()=>{
   sync();if(!run.stages[stageIndex].rate)return;
   if(stageIndex+1===run.stages.length){finish('skipped');return;}
-  closeStage('skipped');stageIndex++;player.currentTime=run.stages[stageIndex].offset;enter();storeRecord(run);
+  closeStage('skipped');stageIndex++;player.currentTime=run.stages[stageIndex].offset;enter();storeCalibration(run);
 };
 el('review').onclick=()=>{try{const result=compare(selectedCalibrations());el('report').textContent=result.text;
   confirmed=result.rate;repeatRates=result.retest;el('savePace').hidden=!confirmed;el('repeat').hidden=!repeatRates.length;}catch(e){message(e.message);}};
@@ -388,6 +380,6 @@ showDuration();
 el('minutes').oninput=showDuration;
 el('minutes').onchange=()=>{showDuration();savePrefs();};
 el('settings').onchange=()=>{if(el('settings').checkValidity())savePrefs();};
-player.ontimeupdate=tick;setInterval(tick,160);loadHistory().catch(e=>message('Local history unavailable. '+e.message));
+player.ontimeupdate=tick;setInterval(tick,160);loadCalibrations().catch(e=>message('Calibration storage unavailable. '+e.message));
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>message('Offline installation unavailable. '+e.message));
 

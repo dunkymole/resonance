@@ -111,8 +111,10 @@ async function main(){
       await page.selectOption('#tone','handpan');
       await page.waitForFunction(()=>run && run.preview && !player.paused && run.sound.tone==='handpan');
       await page.selectOption('#tone','bells');
-      await page.click('#stop');assert.equal(await page.locator('.record').count(),0);
+      await page.click('#stop');
+      assert.equal(await page.locator('#history, #buzz').count(),0);
       await page.click('#start');
+      assert.equal(await page.textContent('#stop'),'Stop');
       await page.waitForFunction(()=>!player.paused && player.currentTime>0);
       await page.getByText('Reconnect strap',{exact:true}).click();
       await page.evaluate(()=>window.emitHeart([16,70,0,4,128,3]));
@@ -124,40 +126,41 @@ async function main(){
       await page.getByText('Practice paused',{exact:true}).waitFor();
       await page.click('#pause'); await page.waitForFunction(()=>!player.paused);
       await page.click('#stop');
-      await page.locator('.record').first().waitFor();
-      const data=await page.evaluate(async()=>{
+      assert.equal(await page.evaluate(async()=>{
         const db=await database;
         return new Promise((resolve,reject)=>{
-          const request=db.transaction('sessions').objectStore('sessions').get(last.id);
+          const request=db.transaction('sessions').objectStore('sessions').count();
           request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
         });
-      });
-      assert.equal('notes' in data,false);
-      assert.deepEqual(data.stages[0].rawPackets[0].rr,[1024,896]);assert.equal(data.stages[0].interrupted,true);
-      assert.equal(data.sound.tone,'bells');assert.equal(data.sound.background,'rain');
+      }),0,'previews and regular practice must leave no saved session');
       assert.equal(await page.locator('#calibrationProgress').isVisible(),false);
       await page.click('#calibration');assert(await page.locator('#calibrationProgress').isVisible());
       assert.equal(await duration.isVisible(),false);
       assert.equal(await page.locator('#review').isVisible(),false);await page.click('#start');
       await page.evaluate(()=>{player.currentTime=182;});
-      await page.waitForFunction(()=>stageIndex===2);
+      await page.waitForFunction(()=>stageIndex===2 && !player.seeking && !player.paused);
+      await page.evaluate(()=>window.emitHeart([16,70,0,4,128,3]));
       await page.click('#skip');await page.locator('#ratings select').selectOption('2');await page.click('#stop');
+      await page.waitForFunction(()=>calibrations.length===1 && calibrations[0].stages.length===4 && calibrations[0].stages[3].outcome==='stopped');
       await page.evaluate(()=>navigator.serviceWorker.ready);
-      await context.setOffline(true);await page.reload();await page.locator('.record').nth(1).waitFor();
-      assert.equal(await page.locator('.record').count(),2);
+      await context.setOffline(true);await page.reload();await page.waitForFunction(()=>calibrations.length===1);
+      const data=await page.evaluate(()=>calibrations[0]);
+      assert.equal('notes' in data,false);
+      assert.deepEqual(data.stages[2].rawPackets[0].rr,[1024,896]);
+      assert.equal(data.stages[2].outcome,'skipped');
+      assert.equal(data.sound.tone,'bells');assert.equal(data.sound.background,'rain');
       await page.evaluate(async()=>{
         for(const [id,day] of [['a','2026-01-01'],['b','2026-01-08'],['c','2026-01-08']]){
           const stages=[5,6].map(rate=>({rate,outcome:'completed',analysis:{eligible:true,amplitude:rate===5?12:6,concentration:rate===5?.85:.5,coverage:1}}));
-          await storeRecord({id,mode:'Calibration',started:day+'T12:00:00Z',localDay:day,ratings:{5:4,6:4},stages});
+          await storeCalibration({id,mode:'Calibration',started:day+'T12:00:00Z',localDay:day,ratings:{5:4,6:4},stages});
         }
       });
       await page.click('#calibration');
       assert.deepEqual(await page.evaluate(()=>selectedCalibrations().map(s=>s.localDay)),['2026-01-08','2026-01-01']);
       await page.click('#review');await page.click('#savePace');
       assert.equal(await page.locator('#calibrationProgress').isVisible(),false);
-      await page.reload();await page.waitForFunction(()=>document.querySelectorAll('.record').length===5);
+      await page.reload();await page.waitForFunction(()=>calibrations.length===4);
       assert.equal(Number(await page.inputValue('#exhale')),6);
-      assert.equal(await page.locator('.record').count(),5);
       assert.deepEqual(errors,[]);await context.close();
     }
   }finally{await browser.close();server.close();}

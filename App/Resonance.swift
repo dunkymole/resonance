@@ -43,7 +43,7 @@ struct PracticeView: View {
                         }
                         Button(session.paused ? "Resume" : "Pause") {session.pauseResume()}
                         if session.rateKey != nil {Button("Skip this rate") {session.advance("skipped")}}
-                        Button(session.isPreview ? "Stop preview" : "Stop and save", role:.destructive) {session.advance("stopped",stop:true)}
+                        Button(session.isPreview ? "Stop preview" : "Stop", role:.destructive) {session.advance("stopped",stop:true)}
                     } else {
                         if !calibrating {
                             LabeledContent("Session duration", value:"\(minutes) min")
@@ -138,16 +138,6 @@ struct PracticeView: View {
                             if let suggested {
                                 Button("Save suggested daily pattern") {
                                     inhale=(300/suggested).rounded()/10;exhale=inhale;holdIn=0;holdOut=0;calibrating=false
-                                }
-                            }
-                        }
-                    }
-                    if !session.files.isEmpty {
-                        Section("History") {
-                            ForEach(session.files,id:\.self) { url in
-                                let parts=url.deletingPathExtension().lastPathComponent.split(separator:"-",maxSplits:2)
-                                if parts.count>1, let seconds=Double(parts[1]) {
-                                    Text(Date(timeIntervalSince1970:seconds),format:.dateTime.year().month().day().hour().minute())
                                 }
                             }
                         }

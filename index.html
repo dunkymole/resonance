@@ -13,7 +13,7 @@
 <div id="timeline" hidden><div id="segments"></div><i id="cursor"></i></div><div id="next"></div>
 <p id="guide">Follow the rising notes in and the falling notes out.</p>
 <div id="practiceDuration"><label for="minutes">Session duration</label> <output id="durationValue" for="minutes">5 min</output><input form="settings" id="minutes" type="range" min="1" max="60" step="1" value="5" aria-valuetext="5 minutes"></div>
-<div class="actions"><button id="start">Start practice</button><button id="pause" hidden>Pause</button><button id="skip" hidden>Skip rate</button><button id="stop" hidden>Stop &amp; save</button></div>
+<div class="actions"><button id="start">Start practice</button><button id="pause" hidden>Pause</button><button id="skip" hidden>Skip rate</button><button id="stop" hidden>Stop</button></div>
 <details class="learn"><summary>What is resonance breathing?</summary>
 <p>Your heart usually speeds up a little as you breathe in and slows as you breathe out. At a particular slow pace, that rhythm can line up with the reflex that keeps blood pressure steady. The rise and fall in heart rate becomes more pronounced. This is called resonance.</p>
 <p>For many people that pace is near six breaths a minute. Five seconds in and five seconds out is one example. Calibration helps you find a pace that feels comfortable and produces a repeatable response on your chest strap.</p>
@@ -22,7 +22,7 @@
 <div class="panel"><section><h2>Sound</h2><fieldset><label>Guidance tone<select id="tone"><option value="handpan">Handpan</option><option value="keys">Warm keys</option><option value="bells" selected>Soft bells</option></select></label><label>Background loop<select id="bed"><option value="stream">Babbling stream</option><option value="ocean">Ocean waves</option><option value="rain">Soft rain</option><option value="forest">Rainforest birds &amp; insects</option><option value="off">None</option></select></label></fieldset><label>Background volume <input id="level" type="range" min="0" max="1" step=".05" value=".35"></label><button id="audition">Preview one breath</button> <a href="https://github.com/dunkymole/resonance/blob/main/SOUND-CREDITS.md">Sound credits</a></section>
 <section><h2>Polar H10</h2><p id="signal">Disconnected</p><button id="connect">Connect strap</button> <button id="chooseStrap" hidden>Choose another strap</button><details id="strapDetails" hidden><summary>Connection details</summary><ol id="strapEvents" aria-label="Latest connection attempt"></ol></details></section>
 <section><h2>Session settings</h2><form id="settings"><fieldset><label>Inhale · seconds<input id="inhale" type="number" min=".5" max="15" step=".1" value="4" required></label><label>Exhale · seconds<input id="exhale" type="number" min=".5" max="15" step=".1" value="6" required></label><label>Hold after inhale<input id="holdIn" type="number" min="0" max="10" step=".1" value="0" required></label><label>Hold after exhale<input id="holdOut" type="number" min="0" max="10" step=".1" value="0" required></label></fieldset></form>
-<label><input type="checkbox" id="visual" checked> Visual guidance</label> <label><input type="checkbox" id="buzz"> Haptic cues</label></section></div>
+<label><input type="checkbox" id="visual" checked> Visual guidance</label></section></div>
 <details id="practiceChart" class="details practice-chart" open hidden>
 <summary id="telemetryHeading">Live heart rate and HRV</summary>
 <div class="trace-values">
@@ -38,5 +38,4 @@
 <section class="details" id="calibrationProgress" hidden><h2>Find your practice pace</h2>
 <p id="pairStatus"></p><button id="review" hidden>Compare my sessions</button> <button id="repeat" hidden>Repeat promising rates</button>
 <pre id="report"></pre><button id="savePace" hidden>Save for daily practice</button></section>
-<section class="details"><h2>History</h2><div id="history"></div></section>
 </main></body></html>

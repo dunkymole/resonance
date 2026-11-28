@@ -14,6 +14,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var cycleProgress = 0.0
     @Published var nextCue = ""
     var tone = "bells", background = "stream", backgroundLevel = 0.35
+    private var isCalibration = false
     private(set) var isPreview = false
     private var ambienceSamples: [Int16] = [0]
     private var bedOffset = 0
@@ -71,7 +72,10 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         let count = (row["rr"] as? [NSNumber])?.count ?? 0
         signal = row["parseError"] != nil ? "Malformed H10 packet" : (row["contact"] as? Bool == false ? "Poor strap contact" : "H10 · \(count) RR in last packet")
         guard active, !paused, !isPreview, let player else { return }
-        practiceTrace.receive(row,at:player.currentTime)
+        if !isCalibration {
+            practiceTrace.receive(row,at:player.currentTime)
+            return
+        }
         row["t"] = player.currentTime
         row["arrivalUptime"] = lastPacket
         row["payloadHex"] = bytes.map {String(format:"%02x",$0)}.joined()
@@ -82,6 +86,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         let arguments: [Any] = rates.map { [$0] } ?? []
         stages = calibration ? (core.call("plan", arguments)?.toArray() as? [Row] ?? []) : [["name":"Practice","seconds":minutes*60,"pattern":pattern]]
         guard !stages.isEmpty else {error="Could not load calibration";return}
+        isCalibration = calibration && !preview
         isPreview = preview
         if preview { stages = [["name":"Preview","seconds":pattern.reduce(0,+),"pattern":pattern]] }
         guard let bed=core.recording(background), let instrument=core.recording(tone) else {error="Could not load soundscape";return}
@@ -170,6 +175,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
     func advance(_ outcome: String, stop: Bool = false) {
         guard active else {return}
+        guard isCalibration else {finish();return}
         var stage=current
         stage["elapsedSeconds"] = outcome=="completed" ? current["seconds"] : player?.currentTime
         stage["outcome"]=outcome; stage["interrupted"]=interrupted; stage["rawPackets"]=packets
@@ -186,13 +192,14 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
     private func finish() {
         player?.stop(); player=nil; timer?.invalidate(); timer=nil
+        speech.stopSpeaking(at:.immediate)
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)
         active=false; paused=false; phase=""; title="Session ended"
-        save(); refresh()
+        if isCalibration {refresh()}
     }
     func save() {
-        guard !logs.isEmpty, !isPreview else {return}
+        guard isCalibration, !logs.isEmpty else {return}
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier:"en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
