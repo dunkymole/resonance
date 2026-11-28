@@ -1,0 +1,173 @@
+[
+  {
+    "asset": "ocean",
+    "uses": [
+      {
+        "kind": "guidance",
+        "id": "shorewash",
+        "label": "Shore wash"
+      },
+      {
+        "kind": "background",
+        "id": "ocean",
+        "label": "Ocean waves"
+      }
+    ],
+    "title": "oceanwavescrushing.wav",
+    "author": "Luftrum",
+    "sourceUrl": "https://freesound.org/people/Luftrum/sounds/48412/",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "adaptation": "Porrumentzio edited the waves for Blanket. Resonance trims, level-adjusts and crossfades the background loop. Shore wash follows the surge and retreat at their original speed and adds quiet glockenspiel markers.",
+    "via": [
+      {
+        "title": "Blanket Web",
+        "url": "https://github.com/mkalmousli/blanket-web"
+      },
+      {
+        "title": "Blanket recording credits",
+        "url": "https://github.com/rafaelmardojai/blanket/blob/master/SOUNDS_LICENSING.md"
+      }
+    ]
+  },
+  {
+    "asset": "rainstick",
+    "uses": [
+      {
+        "kind": "guidance",
+        "id": "rainstick",
+        "label": "Rainstick"
+      }
+    ],
+    "title": "Rainstick (Stereo)",
+    "author": "benjammin2006",
+    "sourceUrl": "https://freesound.org/people/benjammin2006/sounds/235966/",
+    "license": "CC0 1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "adaptation": "Resonance trims one turn from the mono edition, fits it to each phase and lowers the pitch for exhale.",
+    "via": [
+      {
+        "title": "Kraken Isles mono edition",
+        "url": "https://github.com/DanWahlin/kraken-isles/blob/main/public/audio/CREDITS.md"
+      }
+    ]
+  },
+  {
+    "asset": "keys",
+    "uses": [
+      {
+        "kind": "guidance",
+        "id": "keys",
+        "label": "Warm keys"
+      }
+    ],
+    "title": "Upright Nr1 piano, VSCO 2 Community Edition",
+    "author": "Versilian Studios",
+    "sourceUrl": "https://github.com/sgossner/VSCO-2-CE",
+    "license": "CC0 1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "adaptation": "Resonance trims the upright piano sample and plays a three-note phrase at different pitches.",
+    "via": []
+  },
+  {
+    "asset": "bells",
+    "uses": [
+      {
+        "kind": "guidance",
+        "id": "bells",
+        "label": "Soft bells"
+      },
+      {
+        "kind": "guidance",
+        "id": "shorewash",
+        "label": "Shore wash"
+      },
+      {
+        "kind": "completion",
+        "id": "endCue",
+        "label": "Practice completion sound"
+      }
+    ],
+    "title": "Glockenspiel, VSCO 2 Community Edition",
+    "author": "Versilian Studios",
+    "sourceUrl": "https://github.com/sgossner/VSCO-2-CE",
+    "license": "CC0 1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "adaptation": "Resonance uses a trimmed glockenspiel strike for Soft bells, for quiet rising and falling note pairs in Shore wash, and for the optional end-of-practice sound.",
+    "via": []
+  },
+  {
+    "asset": "stream",
+    "uses": [
+      {
+        "kind": "background",
+        "id": "stream",
+        "label": "Babbling stream"
+      }
+    ],
+    "title": "stream2.wav",
+    "author": "gluckose",
+    "sourceUrl": "https://freesound.org/people/gluckose/sounds/333987/",
+    "license": "CC0 1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "adaptation": "Resonance trims, level-adjusts and crossfades the recording for continuous playback.",
+    "via": [
+      {
+        "title": "Blanket Web",
+        "url": "https://github.com/mkalmousli/blanket-web"
+      },
+      {
+        "title": "Blanket recording credits",
+        "url": "https://github.com/rafaelmardojai/blanket/blob/master/SOUNDS_LICENSING.md"
+      }
+    ]
+  },
+  {
+    "asset": "rain",
+    "uses": [
+      {
+        "kind": "background",
+        "id": "rain",
+        "label": "Soft rain"
+      }
+    ],
+    "title": "rain ambience",
+    "author": "alex36917",
+    "sourceUrl": "https://freesound.org/people/alex36917/sounds/524605/",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "adaptation": "Porrumentzio edited the rain for Blanket. Resonance trims, level-adjusts and crossfades the loop.",
+    "via": [
+      {
+        "title": "Blanket Web",
+        "url": "https://github.com/mkalmousli/blanket-web"
+      },
+      {
+        "title": "Blanket recording credits",
+        "url": "https://github.com/rafaelmardojai/blanket/blob/master/SOUNDS_LICENSING.md"
+      }
+    ]
+  },
+  {
+    "asset": "forest",
+    "uses": [
+      {
+        "kind": "background",
+        "id": "forest",
+        "label": "Rainforest birds & insects"
+      }
+    ],
+    "title": "Jungle, Tropical birds and insects",
+    "author": "myrinvp",
+    "sourceUrl": "https://freesound.org/people/myrinvp/sounds/423711/",
+    "license": "CC0 1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "adaptation": "Recorded in the Netherlands. Resonance trims, level-adjusts and crossfades the birds and insects for continuous playback.",
+    "via": [
+      {
+        "title": "Island recording credits",
+        "url": "https://github.com/StarKnightt/island/blob/master/CREDITS.md"
+      }
+    ]
+  }
+]

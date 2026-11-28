@@ -136,6 +136,22 @@ function rainstick(sample,phase,count){
 function guidanceRecording(voice){
   return voice==='shorewash'?'ocean':voice;
 }
+function guidanceRecordings(voice){
+  return voice==='shorewash'?['ocean','bells']:[guidanceRecording(voice)];
+}
+// Two brief strikes mark direction; the wave continues uninterrupted underneath.
+function shoreSignal(output,start,count,inhale,bell){
+  const spacing=Math.min(Math.round(.26*audioHz),Math.floor(count*.38));
+  const length=Math.min(Math.round(.38*audioHz),count-spacing);
+  const rates=inhale?[2/3,1]:[1,2/3];
+  for(const [note,rate] of rates.entries()){
+    for(let age=0;age<length;age++){
+      const attack=smoothGain(age/(.014*audioHz));
+      const release=smoothGain((length-1-age)/(length*.63));
+      output[start+note*spacing+age]+=Math.round(.68*pcmAt(bell,age*rate)*attack*release);
+    }
+  }
+}
 function shoreWash(sample,parts){
   // Play up to the crest on inhale and continue through it on exhale. Pick
   // the earlier breaker for long exhalations so the retreat fits on tape.
@@ -152,7 +168,7 @@ function shoreWash(sample,parts){
     const source=Math.max(0,Math.min(anchor,sample.length-count-splice));
     return {start,count,source,level:hold?.65:1};
   });
-  const output=new Array(end);
+  const output=new Array(end),bell=ambience('bells');
   for(const [index,clip] of clips.entries()){
     const previous=clips[(index+clips.length-1)%clips.length];
     const tail=previous.source+previous.count;
@@ -167,6 +183,9 @@ function shoreWash(sample,parts){
         value=outgoing+(value-outgoing)*smoothGain(i/blend);
       }
       output[clip.start+i]=Math.round(value);
+    }
+    if(!parts[index].name.startsWith('Hold')){
+      shoreSignal(output,clip.start,clip.count,parts[index].name==='Inhale',bell);
     }
   }
   return output;
@@ -337,4 +356,4 @@ function playbackGain(i,count){
   if(i>=attack && i<count-release)return 1;
   return smoothGain(i/attack)*smoothGain((count-1-i)/release);
 }
-if(typeof module!=='undefined') module.exports={guidanceRecording,playbackGain,cycle,ambience,audioHz,breathPosition,phaseAt,parseHR,plan,analyze,compare};
+if(typeof module!=='undefined') module.exports={guidanceRecording,guidanceRecordings,playbackGain,cycle,ambience,audioHz,breathPosition,phaseAt,parseHR,plan,analyze,compare};

@@ -38,7 +38,7 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 1rem/1.5 var(--font); }
-header.masthead, main { width: min(100%,72rem); margin-inline: auto; padding-inline: clamp(1rem,3vw,2rem); }
+header.masthead, main, .app-footer { width: min(100%,72rem); margin-inline: auto; padding-inline: clamp(1rem,3vw,2rem); }
 header.masthead { min-height: 5.5rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .brand { display: flex; align-items: center; gap: .75rem; }
 .brand strong { font: 550 clamp(1.75rem,4vw,2rem)/1 var(--font); letter-spacing: -.035em; }
@@ -62,7 +62,13 @@ section, main > * { min-width: 0; }
 .end-option input { width: 1.05rem; height: 1.05rem; }
 .dial-motion { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .dial-motion select { width: auto; }
-.credits { display: inline-block; color: var(--muted); font-size: .94rem; margin-top: .5rem; }
+.app-footer { padding-bottom: 1.5rem; color: var(--muted); font-size: .94rem; }
+#soundCredits { max-width: 65ch; }
+#soundCredits summary { width: fit-content; cursor: pointer; padding: .55rem .25rem; }
+#creditList dt { margin: 1rem 0 .2rem; color: var(--ink); font-weight: 600; }
+#creditList dd { margin: 0; }
+#creditList p { margin: .25rem 0; }
+#creditStatus:empty { display: none; }
 .panel #signal { margin-bottom: .65rem; }
 .details { grid-column: 1/-1; }
 h2 { font: 600 clamp(1.25rem,2vw,1.375rem)/1.2 var(--font); margin: 0 0 .75rem; }

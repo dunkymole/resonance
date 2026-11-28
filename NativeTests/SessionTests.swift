@@ -2,6 +2,15 @@ import XCTest
 @testable import Resonance
 
 final class SessionTests: XCTestCase {
+    func testBundledAudioCreditsLoad() throws {
+        let credits = try AudioCredit.load()
+        XCTAssertFalse(credits.isEmpty)
+        for recording in credits {
+            XCTAssertNotNil(Bundle.main.url(forResource: recording.asset, withExtension: "pcm", subdirectory: "Sounds"))
+            XCTAssertFalse(recording.uses.isEmpty)
+        }
+    }
+
     @MainActor func testCalibrationRequiresRecentBeatIntervals() {
         let session=Session()
         session.strap.receive(Data([0,60]))

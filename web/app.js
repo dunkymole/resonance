@@ -62,7 +62,7 @@ function announce(text){
   if('speechSynthesis' in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(text));}
 }
 function practiceGuide(){
-  if(el('tone').value==='shorewash')return 'Breathe in as the wave rolls up the shore. Breathe out as the water recedes.';
+  if(el('tone').value==='shorewash')return 'Two notes over the wave: rising means breathe in, falling means breathe out.';
   return el('tone').value==='rainstick'?'Breathe in as the beads grow brighter. Breathe out as they grow softer and lower.':'Breathe in as the tone rises. Breathe out as it falls.';
 }
 function modeView(next){
@@ -236,9 +236,9 @@ async function start(rates,preview=false,focusPreview=preview){
   clearPracticeEndCue();
   if(!preview && mode==='Practice')preparePracticeEndCue();
   const request=++startRequest, selectedMode=mode, tone=el('tone').value, bed=el('bed').value;
-  const recording=guidanceRecording(tone);
-  if(!soundSamples.has(recording) || !soundSamples.has(bed)){
-    try{await Promise.all([loadSound(recording),loadSound(bed)]);}
+  const recordings=[...new Set([...guidanceRecordings(tone),bed])];
+  if(recordings.some(name=>!soundSamples.has(name))){
+    try{await Promise.all(recordings.map(loadSound));}
     catch(e){if(request===startRequest){clearPracticeEndCue();message('Sound unavailable. Try again. '+e.message);}return;}
     if(request!==startRequest || mode!==selectedMode || tone!==el('tone').value || bed!==el('bed').value)return;
   }
@@ -446,7 +446,7 @@ for(const id of ['tone','bed','level']){
   };
 }
 el('guide').textContent=practiceGuide();
-Promise.all([loadSound(guidanceRecording(el('tone').value)),loadSound(el('bed').value)]).catch(()=>{});
+Promise.all([...new Set([...guidanceRecordings(el('tone').value),el('bed').value])].map(loadSound)).catch(()=>{});
 el('stop').onclick=()=>finish('stopped');player.onended=()=>finish('completed');
 player.onpause=()=>{if(run&&!player.ended){livePracticeChart.pause(player.currentTime);run.stages[stageIndex].interrupted=true;controls();if('speechSynthesis'in window)speechSynthesis.cancel();}};
 player.onplay=()=>{livePracticeChart.resume(player.currentTime);controls();if(audioFocus)audioFocus.postMessage('playing');};

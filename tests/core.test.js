@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('assert');
-const {cycle,ambience,audioHz,breathPosition,phaseAt,parseHR,plan,analyze,compare}=require('../App/core');
+const {cycle,ambience,guidanceRecordings,audioHz,breathPosition,phaseAt,parseHR,plan,analyze,compare}=require('../App/core');
 assert.deepStrictEqual(parseHR([0x1f,44,1,0,0,0,4,128,3]),{bpm:300,contact:true,rr:[1024,896]});
 assert.deepStrictEqual(parseHR([0,50]).rr,[]);
 assert.throws(()=>parseHR([16,60,7]));
@@ -77,13 +77,32 @@ function shoreLevel(start,end){
  for(let i=first;i<last;i++)power+=surf[i]**2;
  return Math.sqrt(power/(last-first));
 }
-assert(shoreLevel(3,4)>shoreLevel(.3,1.3)*1.15,'incoming wash builds during inhale');
+assert(shoreLevel(3,4)>shoreLevel(.7,1.7)*1.15,'incoming wash builds during inhale');
 assert(shoreLevel(4,5)>shoreLevel(9,10)*1.15,'outgoing wash recedes during exhale');
-// All ten seconds follow one real wave, sample for sample at its original
-// speed. Only the seam back to the next inhale needs a crossfade.
+// Between the two-note phase markers, the wave is the unprocessed recording.
 const ocean=ambience('ocean');
-for(let i=Math.round(.28*audioHz);i<surf.length;i++){
+assert.deepEqual(guidanceRecordings('shorewash'),['ocean','bells']);
+for(let i=Math.round(.65*audioHz);i<surf.length;i++){
+ if(i>=4*audioHz && i<4.65*audioHz)continue;
  assert.equal(surf[i],ocean[14.75*audioHz+i],'shore recording diverged at sample '+i);
+}
+// Measure the two recorded bell pitches in the final mix, including the surf.
+function bellPower(pcm,onset,pitch){
+ let real=0,imag=0;
+ for(let i=0;i<960;i++){
+   const sample=pcm[Math.round(onset*audioHz)+i]*Math.sin(Math.PI*i/960)**2;
+   real+=sample*Math.cos(2*Math.PI*pitch*i/audioHz);
+   imag+=sample*Math.sin(2*Math.PI*pitch*i/audioHz);
+ }
+ return real*real+imag*imag;
+}
+for(const duration of [.5,4]){
+ const mix=cycle([duration,0,6,0],'shorewash');
+ const spacing=Math.min(.26,.38*duration);
+ for(const [onset,low] of [[0,true],[spacing,false],[duration,false],[duration+.26,true]]){
+   const lower=bellPower(mix,onset+.045,528),upper=bellPower(mix,onset+.045,792);
+   assert(low?lower>4*upper:upper>4*lower,'shore cue pitch at '+onset);
+ }
 }
 // At the longest setting the exhale uses the earlier breaker to leave room
 // for a full 15-second retreat. Adding holds must never restart its wave.

@@ -1,7 +1,9 @@
 name: Test cross-platform app
 on:
   push:
-    paths: ['web/**','index.html','sw.js','App/core.js','App/live.js','App/Sounds/**','tests/**','.github/workflows/web.yml']
+    paths: ['web/**','index.html','sw.js','App/**','SOUND-CREDITS.md','tools/sound-credits.cjs','tests/**','.github/workflows/web.yml']
+  pull_request:
+    paths: ['web/**','index.html','sw.js','App/**','SOUND-CREDITS.md','tools/sound-credits.cjs','tests/**','.github/workflows/web.yml']
   workflow_dispatch:
 jobs:
   browser:
@@ -18,5 +20,7 @@ jobs:
       - run: npx playwright install chromium
       - run: node tests/core.test.js
       - run: node tests/chart.cjs
+      - run: node tools/sound-credits.cjs --check
+      - run: node tests/credits.cjs
       - run: node tests/web.cjs
 

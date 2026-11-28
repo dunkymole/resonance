@@ -115,7 +115,6 @@ struct PracticeView: View {
                         }
                         Slider(value:$backgroundLevel,in:0...1) {Text("Background volume")}
                         Toggle("Chime when practice ends",isOn:$completionChime)
-                        Link("Sound credits",destination:URL(string:"https://github.com/dunkymole/resonance/blob/main/SOUND-CREDITS.md")!)
                     }
                     Section(calibrating ? "Guidance" : "Daily pattern") {
                         if !calibrating {
@@ -183,6 +182,10 @@ struct PracticeView: View {
                     }
                 }
                 if !session.error.isEmpty {Text(session.error).foregroundStyle(.red)}
+                if !session.active {
+                    NavigationLink("Audio credits") { AudioCreditsView() }
+                        .font(.footnote)
+                }
             }
             .scrollContentBackground(.hidden)
             .background(theme.page)
@@ -216,7 +219,7 @@ struct PracticeView: View {
     }
     private var guidanceDescription: String {
         switch tone {
-        case "shorewash": return "Breathe in as the wave rolls up the shore. Breathe out as the water recedes."
+        case "shorewash": return "Breathe in on the rising pair of notes over the wave. Breathe out on the falling pair."
         case "rainstick": return "Breathe in as the rainstick grows brighter. Breathe out as it grows softer and lower."
         default: return "Breathe in with the rising tone and out with the falling tone. Holds have a steady tone."
         }
