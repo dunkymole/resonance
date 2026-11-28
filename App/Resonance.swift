@@ -1,0 +1,106 @@
+import SwiftUI
+
+@main struct ResonanceApp: App {
+    var body: some Scene { WindowGroup { PracticeView() } }
+}
+
+struct PracticeView: View {
+    @StateObject private var session = Session()
+    @AppStorage("inhale") private var inhale = 5.0
+    @AppStorage("exhale") private var exhale = 5.0
+    @AppStorage("holdIn") private var holdIn = 0.0
+    @AppStorage("holdOut") private var holdOut = 0.0
+    @AppStorage("minutes") private var minutes = 5
+    @AppStorage("haptics") private var haptics = false
+    @AppStorage("visual") private var visual = true
+    @State private var notes = ""
+    @State private var comparison = ""
+    @State private var suggested: Double?
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text(session.title).font(.title2.bold())
+                    if session.active {
+                        if visual {Text(session.paused ? "Paused" : session.phase).font(.largeTitle)}
+                        Button(session.paused ? "Resume" : "Pause") {session.pauseResume()}
+                        if session.rateKey != nil {Button("Skip this rate") {session.advance("skipped")}}
+                        Button("Stop and save", role:.destructive) {session.advance("stopped",stop:true)}
+                    } else {
+                        Button("Start practice") {start(false)}
+                        Text("Breathe in with the rising tone and out with the falling tone. Holds have a steady tone.")
+                    }
+                }
+                Section("Polar H10") {
+                    Text(session.signal)
+                    Button("Connect H10") {session.strap.connect()}
+                }
+                if !session.active {
+                    Section("Daily pattern") {
+                        duration("Inhale", $inhale, 0.5...15)
+                        duration("Hold after inhale", $holdIn, 0...10)
+                        duration("Exhale", $exhale, 0.5...15)
+                        duration("Hold after exhale", $holdOut, 0...10)
+                        Stepper("\(minutes) minutes",value:$minutes,in:1...30)
+                        Toggle("Visual cues",isOn:$visual)
+                        Toggle("Haptic cues while unlocked",isOn:$haptics)
+                    }
+                    Section("Calibration") {
+                        Text("Estimate a comfortable training pace. The strap measures heartbeats. Actual breathing is unmeasured.")
+                        Text("21 minutes � settle, breathe normally, then try five rates. Rate comfort during each rest or after the session.")
+                        Button("Start calibration") {start(true)}
+                    }
+                }
+                if !session.previousRates.isEmpty {
+                    Section("Comfort after each trial") {
+                        ForEach(session.previousRates,id:\.self) {key in
+                            Picker("\(key) breaths/min",selection:Binding(get:{session.ratings[key] ?? 0},set:{session.ratings[key]=$0; session.save()})) {
+                                Text("Unrated").tag(0)
+                                ForEach(1...5,id:\.self) {Text("\($0)"+($0==1 ? " � uncomfortable" : $0==5 ? " � easy" : "")).tag($0)}
+                            }
+                        }
+                    }
+                }
+                Section("Session notes") {
+                    TextField("Posture, caffeine, exercise, medication, how you felt",text:$notes,axis:.vertical)
+                        .onChange(of: notes) { _, value in session.notes=value; session.save() }
+                }
+                if !session.active {
+                    Section("Results") {
+                        Button("Compare saved calibrations") {
+                            var history: [Row] = []
+                            for url in session.files {
+                                do {
+                                    let data=try Data(contentsOf:url)
+                                    if let row=try JSONSerialization.jsonObject(with:data) as? Row {history.append(row)}
+                                } catch {session.error="Could not read \(url.lastPathComponent)";return}
+                            }
+                            let report=session.core.call("compare",[history])?.toDictionary()
+                            comparison=report?["text"] as? String ?? "Unable to compare"
+                            suggested=report?["rate"] as? Double
+                        }
+                        if !comparison.isEmpty { Text(comparison) }
+                        if let suggested {
+                            Button("Save suggested daily pattern") {
+                                inhale=(300/suggested).rounded()/10;exhale=inhale;holdIn=0;holdOut=0
+                            }
+                        }
+                    }
+                    Section("Export session JSON") {
+                        ForEach(session.files,id:\.self) { url in ShareLink(item:url) {Text(url.deletingPathExtension().lastPathComponent.prefix(18))} }
+                    }
+                }
+                if !session.error.isEmpty {Text(session.error).foregroundStyle(.red)}
+            }.navigationTitle("Resonance")
+        }
+    }
+    private func start(_ calibration: Bool) {
+        comparison=""; suggested=nil
+        session.haptics=haptics; session.notes=notes
+        session.start(calibration:calibration,pattern:[inhale,holdIn,exhale,holdOut],minutes:minutes)
+    }
+    private func duration(_ name:String,_ value:Binding<Double>,_ range:ClosedRange<Double>) -> some View {
+        Stepper("\(name) � \(value.wrappedValue,specifier:"%.1f") s",value:value,in:range,step:0.1)
+    }
+}
+

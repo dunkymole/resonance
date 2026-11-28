@@ -1,0 +1,14 @@
+name: Verify iPhone build
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tests/core.test.js
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - run: xcodebuild -project Resonance.xcodeproj -scheme Resonance -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+

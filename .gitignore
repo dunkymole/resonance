@@ -1,0 +1,6 @@
+DerivedData/
+*.xcodeproj/
+xcuserdata/
+.DS_Store
+*.wav
+session-*.json

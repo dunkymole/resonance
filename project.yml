@@ -1,0 +1,20 @@
+name: Resonance
+options:
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  Resonance:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes: ["core.js", "Info.plist"]
+      - path: App/core.js
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.dunkymole.Resonance
+        SWIFT_VERSION: "5.0"
+        INFOPLIST_FILE: App/Info.plist
+        TARGETED_DEVICE_FAMILY: 1
+
