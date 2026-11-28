@@ -49,9 +49,11 @@ function modeView(next){
   el('settings').querySelector('fieldset').disabled=cal;
 }
 function controls(){
-  for(const id of ['audition','tone','bed','level'])el(id).disabled=!!run;
+  el('audition').disabled=!!run;
+  for(const id of ['tone','bed','level'])el(id).disabled=!!run&&!run.preview;
   for(const id of ['practice','calibration','start','repeat','savePace'])el(id).disabled=!!run;
   el('start').hidden=!!run;el('pause').hidden=el('stop').hidden=!run;
+  el('stop').textContent=run && run.preview?'Stop preview':'Stop & save';
   el('settings').querySelector('fieldset').disabled=!!run || mode==='Calibration';
   el('skip').hidden=!run || !run.stages[stageIndex].rate;
   el('pause').textContent=player.paused?'Resume':'Pause';
@@ -106,7 +108,7 @@ function finish(outcome){
   controls();ratings();if(!record.preview)storeRecord(record);message(record.preview?'Preview ended.':'Session ended.');
 }
 function start(rates,preview=false){
-  if(run || (mode==='Practice'&&!el('settings').reportValidity()))return;
+  if(run || ((preview||mode==='Practice')&&!el('settings').reportValidity()))return;
   const nums=fields.map(id=>Number(el(id).value)), now=new Date();
   const stages=preview?[{name:'Preview',pattern:nums.slice(0,4),seconds:nums.slice(0,4).reduce((a,b)=>a+b,0)}]:mode==='Calibration'?plan(rates):[{name:'Practice',pattern:nums.slice(0,4),seconds:nums[4]*60}];
   let offset=0;
@@ -175,7 +177,10 @@ el('connect').onclick=connect;
 el('audition').onclick=()=>start(undefined,true);
 for(const id of ['tone','bed','level']){
   try{const value=localStorage.getItem('resonance.'+id);if(value!==null)el(id).value=value;}catch{}
-  el(id).onchange=()=>{try{localStorage.setItem('resonance.'+id,el(id).value);}catch{}};
+  el(id).onchange=()=>{
+    try{localStorage.setItem('resonance.'+id,el(id).value);}catch{}
+    if(run && run.preview){finish('stopped');start(undefined,true);}
+  };
 }
 if(!navigator.bluetooth){el('connect').disabled=true;el('signal').textContent='Bluetooth unavailable here. Use Chrome on Windows, Android or Mac, or the native iPhone app.';}
 el('stop').onclick=()=>finish('stopped');player.onended=()=>finish('completed');

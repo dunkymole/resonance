@@ -21,6 +21,8 @@ async function main(){
       await page.selectOption('#bed','rain');await page.selectOption('#tone','bells');
       await page.click('#audition');await page.waitForFunction(()=>!player.paused && player.currentTime>0);
       assert.equal(await page.locator('#timeline').isVisible(),true);
+      await page.selectOption('#tone','flute');await page.waitForFunction(()=>run.preview && !player.paused && run.sound.tone==='flute');
+      await page.selectOption('#tone','bells');
       await page.click('#stop');assert.equal(await page.locator('.record').count(),0);
       await page.click('#start');
       await page.waitForFunction(()=>!player.paused && player.currentTime>0);

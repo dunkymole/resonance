@@ -69,7 +69,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         var row = core.call("parseHR", [bytes])?.toDictionary() as? Row ?? ["rr":[Int](),"parseError":true]
         let count = (row["rr"] as? [NSNumber])?.count ?? 0
         signal = row["parseError"] != nil ? "Malformed H10 packet" : (row["contact"] as? Bool == false ? "Poor strap contact" : "H10 · \(count) RR in last packet")
-        guard active, !paused, let player else { return }
+        guard active, !paused, !isPreview, let player else { return }
         row["t"] = player.currentTime
         row["arrivalUptime"] = lastPacket
         row["payloadHex"] = bytes.map {String(format:"%02x",$0)}.joined()

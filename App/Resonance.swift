@@ -33,7 +33,7 @@ struct PracticeView: View {
                         }
                         Button(session.paused ? "Resume" : "Pause") {session.pauseResume()}
                         if session.rateKey != nil {Button("Skip this rate") {session.advance("skipped")}}
-                        Button("Stop and save", role:.destructive) {session.advance("stopped",stop:true)}
+                        Button(session.isPreview ? "Stop preview" : "Stop and save", role:.destructive) {session.advance("stopped",stop:true)}
                     } else {
                         Button("Start practice") {start(false)}
                         Text("Breathe in with the rising tone and out with the falling tone. Holds have a steady tone.")
