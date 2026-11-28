@@ -21,6 +21,18 @@
 </div>
 <div class="actions"><button id="start">Start practice</button><button id="audition">Preview one breath</button><button id="pause" hidden>Pause</button><button id="skip" hidden>Skip rate</button><button id="stop" hidden>Stop</button></div>
 <p id="message" role="status"></p>
+<details id="practiceChart" class="practice-chart" open hidden>
+<summary aria-labelledby="telemetryHeading">
+<span id="telemetryHeading">Live readings</span>
+<span class="trace-values">
+  <span class="trace-hr">Heart rate <strong id="telemetryHR">-</strong> bpm</span>
+  <span class="trace-hrv">HRV <strong id="telemetryHRV">-</strong> ms</span>
+</span>
+</summary>
+<svg id="telemetryPlot" role="img" aria-label="Heart rate above and 30-second RMSSD below, plotted against elapsed practice time"></svg>
+<p id="telemetryStatus"></p>
+<p class="trace-caption">Elapsed practice time · HRV uses a 30-second window. Gaps indicate missing or unusable readings.</p>
+</details>
 <details class="learn"><summary>What is resonance breathing?</summary>
 <p>Your heart usually speeds up a little as you breathe in and slows as you breathe out. At a particular slow pace, that rhythm can line up with the reflex that keeps blood pressure steady. The rise and fall in heart rate becomes more pronounced. This is called resonance.</p>
 <p>For many people that pace is near six breaths a minute. Five seconds in and five seconds out is one example. Calibration helps you find a pace that feels comfortable and produces a repeatable response on your chest strap.</p>
@@ -32,16 +44,6 @@
 <div id="practiceStrapSlot" hidden><section id="strapPanel" aria-labelledby="strapTitle"><h2 id="strapTitle">Optional heart strap</h2><p id="strapIntro">Connect a Polar H9 or H10 for live heart rate, HRV and breathing pace calibration.</p><p id="signal">Disconnected</p><button id="connect">Connect strap</button> <button id="chooseStrap" hidden>Choose another strap</button></section></div>
 <section id="practiceSettings"><h2>Breathing pattern</h2><form id="settings"><fieldset><label>Inhale · seconds<input id="inhale" type="number" min=".5" max="15" step=".1" value="4" required></label><label>Exhale · seconds<input id="exhale" type="number" min=".5" max="15" step=".1" value="6" required></label><label>Hold after inhale<input id="holdIn" type="number" min="0" max="10" step=".1" value="0" required></label><label>Hold after exhale<input id="holdOut" type="number" min="0" max="10" step=".1" value="0" required></label></fieldset></form>
 </section></div>
-<details id="practiceChart" class="details practice-chart" open hidden>
-<summary id="telemetryHeading">Live heart rate and HRV</summary>
-<div class="trace-values">
-  <span class="trace-hr">Heart rate <strong id="telemetryHR">—</strong> bpm</span>
-  <span class="trace-hrv">HRV <strong id="telemetryHRV">—</strong> ms</span>
-</div>
-<svg id="telemetryPlot" role="img" aria-label="Heart rate above and 30-second RMSSD below, plotted against elapsed practice time"></svg>
-<p>Session time · HRV is rolling 30-second RMSSD from clean beat intervals. Gaps mark missing or unusable data.</p>
-<p id="telemetryStatus"></p>
-</details>
 <section class="details feedback">
 <div id="ratings" hidden></div></section>
 <section class="details" id="calibrationProgress" hidden><h2>Find your practice pace</h2>

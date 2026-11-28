@@ -21,9 +21,9 @@ function setupPracticeChart(){
     if(box.hidden || !box.open)return;
     const width=Math.max(160,Math.floor(plot.clientWidth)),left=44,right=width-10,span=right-left;
     const x=t=>left+span*Math.min(1,Math.max(0,t/duration));
-    plot.setAttribute('viewBox','0 0 '+width+' 212');
+    plot.setAttribute('viewBox','0 0 '+width+' 186');
     const content=document.createDocumentFragment();
-    for(const [key,top] of [['hr',20],['hrv',118]]){
+    for(const [key,top] of [['hr',20],['hrv',100]]){
       const series=points.filter(p=>p[key]!==null);
       let min=0,max=key==='hr'?100:50;
       if(series.length){
@@ -32,7 +32,7 @@ function setupPracticeChart(){
         min=key==='hr'?Math.max(0,Math.floor((lo-2)/10)*10):0;
         max=Math.max(min+10,Math.ceil((hi+2)/10)*10);
       }
-      const y=value=>top+58-58*(value-min)/(max-min);
+      const y=value=>top+54-54*(value-min)/(max-min);
       for(const value of [min,max]){
         svg('line',{x1:left,x2:right,y1:y(value),y2:y(value),class:'trace-grid'},content);
         svg('text',{x:left-6,y:y(value)+4,'text-anchor':'end'},content,String(value));
@@ -50,10 +50,10 @@ function setupPracticeChart(){
       svg('text',{x:left,y:top-8,class:'trace-axis-unit'},content,key==='hr'?'Heart rate (bpm)':'HRV (ms)');
     }
     for(const fraction of [0,.5,1]){
-      svg('text',{x:x(duration*fraction),y:207,'text-anchor':fraction===0?'start':fraction===1?'end':'middle'},
+      svg('text',{x:x(duration*fraction),y:181,'text-anchor':fraction===0?'start':fraction===1?'end':'middle'},
         content,clock(duration*fraction));
     }
-    svg('line',{x1:x(elapsed),x2:x(elapsed),y1:16,y2:180,class:'trace-clock'},content);
+    svg('line',{x1:x(elapsed),x2:x(elapsed),y1:16,y2:157,class:'trace-clock'},content);
     plot.replaceChildren(content);
   }
   function draw(){
@@ -76,7 +76,7 @@ function setupPracticeChart(){
   return {
     start(seconds){
       points=[];elapsed=0;duration=seconds;active=duration>0;paused=false;stale=false;
-      model=createPracticeTrace();box.hidden=true;heading.textContent='Live heart rate and HRV';
+      model=createPracticeTrace();box.hidden=true;heading.textContent='Live readings';
     },
     packet(t,measurement){
       if(!active)return;
@@ -100,7 +100,7 @@ function setupPracticeChart(){
     },
     finish(t){
       if(!active)return;
-      active=false;elapsed=t;heading.textContent='Practice heart rate and HRV';
+      active=false;elapsed=t;heading.textContent='Practice readings';
       state.textContent='Session ended at '+clock(t);draw();
     },
     hide(){active=false;box.hidden=true;}

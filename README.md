@@ -51,7 +51,7 @@ node tools/preview.js practice.wav
 
 Tap Start practice to begin directly with the selected cue. Rising pitch cues inhalation and falling pitch cues exhalation. Settings are saved automatically, with holds initially zero. Wear the H9 or H10 and tap **Connect strap**. The native app connects to the first nearby H9 or H10 advertising the Bluetooth Heart Rate Service. Packet freshness and reported electrode contact are indicators of reception quality.
 
-During practice with a connected strap, the live chart plots heart rate in beats per minute and HRV in milliseconds against elapsed session time. HRV uses RMSSD over a rolling 30-second window of clean, consecutive RR intervals. The two traces have separate scales. Gaps mark missing or interrupted measurements, and HRV warms up again after a break. You can practise without a strap.
+During practice with a connected strap, the live chart appears below the breathing dial and playback controls. It plots heart rate in beats per minute and HRV in milliseconds against elapsed session time. HRV uses RMSSD over a rolling 30-second window of clean, consecutive RR intervals. The two traces have separate scales. Gaps mark missing or interrupted measurements, and HRV warms up again after a break. You can practise without a strap.
 
 In Windows Chrome, choose your H10 in the browser. If Windows also offers to add or pair the strap, accept the prompt for your H10 and let pairing finish. Then reconnect in Resonance if needed. Chrome grants the site device access, while Windows handles pairing for encrypted communication. Polar documents Secure mode as enabled by default on firmware 4.3.2. [Polar firmware note](https://support.polar.com/en/updates/polar-h10-43-firmware-update)
 

@@ -52,16 +52,16 @@ final class LivePracticeTrace: ObservableObject {
     }
 }
 
-struct PracticeTraceSection: View {
+struct PracticeTraceView: View {
     @ObservedObject var trace: LivePracticeTrace
     let theme: PracticeTheme
     let paused: Bool
 
     var body: some View {
         if !trace.points.isEmpty {
-            Section("Live heart chart") {
+            VStack(alignment:.leading,spacing:12) {
                 TraceLane(title:"Heart rate",unit:"bpm",points:trace.points,value:\.hr,segment:\.hrSegment,
-                          duration:trace.duration,color:theme.accent,latest:trace.receiving ? trace.points.last?.hr : nil)
+                          duration:trace.duration,color:theme.primary,latest:trace.receiving ? trace.points.last?.hr : nil)
                 TraceLane(title:"HRV · 30-second RMSSD",unit:"ms",points:trace.points,value:\.hrv,segment:\.hrvSegment,
                           duration:trace.duration,color:theme.secondaryTrace,latest:trace.displayHRV)
                 if paused {Text("Paused").font(.caption)}
@@ -69,7 +69,7 @@ struct PracticeTraceSection: View {
                 else if trace.hrvState == "waiting" {Text("Waiting for beat intervals from your strap.").font(.caption)}
                 else if trace.hrvState == "warming" {Text("Collecting beat intervals for HRV · \(trace.progressSeconds) of 30 s").font(.caption).monospacedDigit()}
                 else if trace.hrvState == "quality" {Text("Waiting for clearer beat intervals. Check strap contact.").font(.caption)}
-            }
+            }.padding(.vertical,6)
         }
     }
 }
@@ -96,13 +96,13 @@ private struct TraceLane: View {
             HStack(spacing:6) {
                 VStack(alignment:.trailing) {
                     Text("\(Int(high))"); Spacer(); Text("\(Int(low))")
-                }.font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+                }.font(.caption2).monospacedDigit().foregroundStyle(.white.opacity(0.82))
                 Canvas { context, size in
                     var grid=Path()
                     for y in [CGFloat(1),size.height/2,size.height-1] {
                         grid.move(to:CGPoint(x:0,y:y));grid.addLine(to:CGPoint(x:size.width,y:y))
                     }
-                    context.stroke(grid,with:.color(.secondary.opacity(0.25)),lineWidth:1)
+                    context.stroke(grid,with:.color(.white.opacity(0.22)),lineWidth:1)
                     var path=Path(), starts=Path(), previousSegment: Int?
                     for point in points {
                         guard let reading=point[keyPath:value] else {continue}
@@ -121,7 +121,7 @@ private struct TraceLane: View {
                 }.accessibilityHidden(true)
             }.frame(height:62)
             HStack {Text("0 min");Spacer();Text("\(Int(duration/60)) min")}
-                .font(.caption2).foregroundStyle(.secondary)
+                .font(.caption2).foregroundStyle(.white.opacity(0.82))
         }
         .accessibilityElement(children:.ignore)
         .accessibilityLabel(title)

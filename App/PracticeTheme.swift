@@ -15,7 +15,7 @@ enum PracticeTheme: String, CaseIterable {
     var primary: Color {color(0xBFE9D8,0xE0D4FF,0xF4D6A6)}
     var primaryInk: Color {color(0x11342E,0x302347,0x3D2C18)}
     var accent: Color {color(0x17645C,0xD1BCFF,0x794A25)}
-    var secondaryTrace: Color {color(0x78538E,0xAECFC6,0x206861)}
+    var secondaryTrace: Color {color(0xE5C6F3,0xAECFC6,0xA6E0D8)}
 }
 
 struct PacerButtonStyle: ButtonStyle {

@@ -54,6 +54,7 @@ async function main(){
       assert.equal(await unsupported.locator('#'+id).isVisible(),false,'unsupported browser hides '+id);
     await unsupported.click('#start');
     await unsupported.waitForFunction(()=>run?.mode==='Practice' && !player.paused);
+    assert.equal(await unsupported.locator('#practiceChart').isVisible(),false);
     await unsupported.click('#stop');await phone.close();
     for(const options of [{},devices['Pixel 7']]){
       const context=await browser.newContext(options), page=await context.newPage(), errors=[];
@@ -96,6 +97,7 @@ async function main(){
         assert.equal(await page.locator('#'+id).isVisible(),false,'disconnected practice hides '+id);
       assert(await page.locator('#strapPanel #connect').isVisible(),'supported browsers offer optional strap connection');
       await page.click('#audition');await page.waitForFunction(()=>run?.preview && !player.paused);
+      assert.equal(await page.locator('#practiceChart').isVisible(),false);
       assert.equal(await page.evaluate(()=>document.activeElement.id),'stop');
       assert.equal(await page.textContent('#clockLabel'),'Preview remaining');
       await page.click('#stop');
@@ -249,6 +251,15 @@ async function main(){
       assert(await page.locator('#practiceChart').isVisible());
       assert.equal(await page.textContent('#telemetryHR'),'70');
       await page.waitForFunction(()=>document.querySelector('#telemetryPlot .trace-hr')?.getAttribute('d')?.startsWith('M'));
+      const chart=page.locator('.pacer #practiceChart');
+      assert(await chart.isVisible(),'live readings are part of the active pacer');
+      const controls=await page.locator('#stop').boundingBox(),panel=await chart.boundingBox();
+      assert(panel.y>=controls.y+controls.height-1,'playback controls sit above the chart');
+      assert(panel.x>=0 && panel.x+panel.width<=await page.evaluate(()=>innerWidth)+1,'chart fits the viewport');
+      await chart.locator('summary').click();
+      assert.equal(await page.locator('#telemetryPlot').isVisible(),false);
+      assert(await page.locator('#telemetryHR').isVisible(),'collapsed chart retains its live reading');
+      await chart.locator('summary').click();
       assert.equal(await page.textContent('#telemetryHRV'),'—');
       // Deliver real-format notifications on a synthetic practice clock. Some
       // updates carry only bpm; each measured beat alternates 1875/2125 ms.
@@ -314,6 +325,7 @@ async function main(){
       });
       assert((await page.evaluate(()=>window.spoken)).some(text=>text.includes('6.5 breaths per minute')));
       assert.match(await page.textContent('#guide'),/trial 1 of 5.*6\.5/i);
+      assert.equal(await page.locator('#practiceChart').isVisible(),false,'calibration keeps focus on the pacer');
       await page.evaluate(()=>window.dropStrap());
       assert.equal(await page.evaluate(()=>run?.mode),'Calibration','active calibration survives loss of the strap');
       assert(await page.locator('#skip').isVisible());

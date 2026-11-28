@@ -60,6 +60,9 @@ struct PracticeView: View {
                             .accessibilityFocused($focus,equals:.pause)
                         if session.rateKey != nil {Button("Skip this rate") {session.advance("skipped")}}
                         Button(session.isPreview ? "Stop preview" : "Stop", role:.destructive) {session.advance("stopped",stop:true)}
+                        if !calibrating && !session.isPreview && showPracticeTrace {
+                            PracticeTraceView(trace:session.practiceTrace,theme:theme,paused:session.paused)
+                        }
                     } else {
                         if !calibrating {
                             LabeledContent("Session duration", value:"\(minutes) min")
@@ -82,9 +85,6 @@ struct PracticeView: View {
                 .foregroundStyle(.white)
                 .tint(theme.primary)
                 .buttonStyle(PacerButtonStyle(theme:theme))
-                if session.active && !calibrating && !session.isPreview && showPracticeTrace {
-                    PracticeTraceSection(trace:session.practiceTrace,theme:theme,paused:session.paused)
-                }
                 if !calibrating || session.active {
                     Section("Polar H9 / H10") {
                         if !session.hasLiveIntervals && !calibrating {

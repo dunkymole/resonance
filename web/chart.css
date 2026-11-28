@@ -1,17 +1,55 @@
-.practice-chart { min-width: 0; }
-.practice-chart summary { color:var(--ink); cursor:pointer; font-weight:700; }
-.trace-values { display:flex; flex-wrap:wrap; gap:.65rem 2rem; margin:1rem 0; }
-.trace-values span { display:inline-flex; align-items:baseline; gap:.35rem; color:var(--ink); }
-.trace-values span::before { content:""; width:1.2rem; align-self:center; border-top:3px solid var(--trace-hr); }
-.trace-values .trace-hrv::before { border-top:3px dashed var(--trace-hrv); }
-.trace-values strong { font-size:1.2em; font-variant-numeric:tabular-nums; }
-#telemetryPlot { display:block; width:100%; height:212px; }
-#telemetryPlot text { font:12px var(--font); fill:var(--muted); }
-.trace-grid { stroke:var(--line); stroke-width:1; }
-.trace-line { fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-.trace-line.trace-hr { stroke:var(--trace-hr); }
-.trace-line.trace-hrv { stroke:var(--trace-hrv); stroke-dasharray:5 3; }
-.trace-clock { stroke:var(--muted); stroke-dasharray:2 4; opacity:.65; }
-.practice-chart p { color:var(--muted); font-size:.875rem; }
-#telemetryStatus { margin-bottom:0; }
-#telemetryStatus:empty { display:none; }
+.practice-chart {
+  --trace-hr: var(--primary);
+  --trace-hrv: var(--pacer-focus);
+  width: 100%;
+  min-width: 0;
+  margin-top: 1.5rem;
+  padding-top: .6rem;
+  border-top: 1px solid color-mix(in srgb,var(--pacer-muted) 36%,var(--pacer));
+  text-align: left;
+}
+.practice-chart summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .25rem 1.1rem;
+  padding-block: .65rem;
+  cursor: pointer;
+  list-style: none;
+}
+.practice-chart summary::-webkit-details-marker { display: none; }
+#telemetryHeading { flex: 1 0 auto; color: var(--pacer-ink); font-weight: 600; }
+#telemetryHeading::before {
+  content: "";
+  display: inline-block;
+  width: .45rem;
+  height: .45rem;
+  margin: 0 .65rem .12rem .1rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+.practice-chart[open] #telemetryHeading::before { transform: translateY(-.1rem) rotate(45deg); }
+.trace-values { display: inline-flex; flex-wrap: wrap; gap: .1rem 1.15rem; color: var(--pacer-muted); font-size: .94rem; }
+.trace-values > span { display: inline-flex; align-items: baseline; gap: .28rem; }
+.trace-values > span::before { content: ""; width: .85rem; align-self: center; border-top: 3px solid var(--trace-hr); }
+.trace-values .trace-hrv::before { border-top: 3px dashed var(--trace-hrv); }
+.trace-values strong { color: var(--pacer-ink); font-size: 1.18em; font-variant-numeric: tabular-nums; }
+#telemetryPlot { display: block; width: 100%; height: 186px; margin-top: .4rem; }
+#telemetryPlot text { font: 12px var(--font); fill: var(--pacer-muted); }
+.trace-grid { stroke: var(--pacer-muted); stroke-opacity: .22; }
+.trace-line { fill: none; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+.trace-line.trace-hr { stroke: var(--trace-hr); }
+.trace-line.trace-hrv { stroke: var(--trace-hrv); stroke-dasharray: 5 3; }
+.trace-clock { stroke: var(--pacer-muted); stroke-dasharray: 2 4; opacity: .75; }
+.practice-chart p { margin: .45rem 0 0; color: var(--pacer-muted); font-size: .875rem; }
+#telemetryStatus { color: var(--pacer-ink); }
+#telemetryStatus:empty { display: none; }
+@media (max-width: 30rem) {
+  .trace-values { flex-basis: 100%; }
+}
+@media (forced-colors: active) {
+  .practice-chart { --trace-hr: CanvasText; --trace-hrv: CanvasText; border-color: CanvasText; }
+  #telemetryPlot text { fill: CanvasText; }
+  .trace-clock, .trace-grid { stroke: GrayText; }
+}
