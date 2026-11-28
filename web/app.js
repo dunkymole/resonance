@@ -63,7 +63,7 @@ function announce(text){
 function modeView(next){
   mode=next;const cal=mode==='Calibration';
   if(cal)livePracticeChart.hide();
-  el('calibrationProgress').hidden=!cal;el('ratings').hidden=!cal;el('settings').hidden=cal;el('practiceDuration').hidden=cal || !!run;
+  el('calibrationProgress').hidden=!cal;el('ratings').hidden=!cal;el('practiceSettings').hidden=cal;el('practiceDuration').hidden=cal || !!run;
   el('guide').textContent=cal?'21 minutes · Settle, breathe normally, then compare five rates. The H10 measures heartbeats; the pacer sets the breathing target.':'Breathe in as the tone rises. Breathe out as it falls.';
   el('start').textContent='Start '+mode.toLowerCase();
   for(const id of ['practice','calibration'])el(id).setAttribute('aria-pressed',String(id===mode.toLowerCase()));
@@ -180,8 +180,8 @@ function tick(){
   livePracticeChart.tick(player.currentTime);
   sync();const s=run.stages[stageIndex], t=Math.max(0,player.currentTime-s.offset);
   const phase=s.pattern?phaseAt(s.pattern,t):'Breathe normally';
-  const show=!!s.pattern&&el('visual').checked;el('timeline').hidden=!show;
-  if(show){const b=breathPosition(s.pattern,t);el('cursor').style.left=b.cycleProgress*100+'%';el('next').textContent=b.next+' in '+b.left.toFixed(1)+' s';}
+  el('timeline').hidden=!s.pattern;
+  if(s.pattern){const b=breathPosition(s.pattern,t);el('cursor').style.left=b.cycleProgress*100+'%';el('next').textContent=b.next+' in '+b.left.toFixed(1)+' s';}
   else el('next').textContent='';
   el('phase').textContent=player.paused?'Paused':phase;
   const left=Math.max(0,Math.ceil(s.seconds-t));
@@ -189,7 +189,7 @@ function tick(){
   let scale=.78;
   if(s.pattern){const [i,h,e]=s.pattern, p=t%s.pattern.reduce((a,b)=>a+b,0);
     const expansion=p<i?p/i:p<i+h?1:p<i+h+e?1-(p-i-h)/e:0;scale=.65+.35*expansion;}
-  el('disc').style.transform='scale('+(el('visual').checked?scale:.78)+')';
+  el('disc').style.transform='scale('+scale+')';
 }
 let subscription=null;
 let attempt=null;

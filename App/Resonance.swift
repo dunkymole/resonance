@@ -17,7 +17,6 @@ struct PracticeView: View {
     @AppStorage("holdOut") private var holdOut = 0.0
     @AppStorage("minutes") private var minutes = 5
     @AppStorage("haptics") private var haptics = false
-    @AppStorage("visual") private var visual = true
     @AppStorage("practiceTheme") private var theme = PracticeTheme.tide
     @AppStorage("showPracticeTrace") private var showPracticeTrace = true
     @AppStorage("tone") private var tone = "bells"
@@ -36,8 +35,8 @@ struct PracticeView: View {
                 Section {
                     Text(session.title).font(.title2.bold())
                     if session.active {
-                        if visual {Text(session.paused ? "Paused" : session.phase).font(.largeTitle)}
-                        if visual, let pattern=session.current["pattern"] as? [Double] {
+                        Text(session.paused ? "Paused" : session.phase).font(.largeTitle)
+                        if let pattern=session.current["pattern"] as? [Double] {
                             BreathTrack(pattern:pattern, progress:session.cycleProgress,theme:theme)
                             Text(session.nextCue).monospacedDigit()
                         }
@@ -88,7 +87,6 @@ struct PracticeView: View {
                             duration("Exhale", $exhale, 0.5...15)
                             duration("Hold after exhale", $holdOut, 0...10)
                         }
-                        Toggle("Visual cues",isOn:$visual)
                         Toggle("Haptic cues while unlocked",isOn:$haptics)
                     }
                     Section {
