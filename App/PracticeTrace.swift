@@ -12,6 +12,9 @@ struct TracePoint {
 final class LivePracticeTrace: ObservableObject {
     @Published private(set) var points: [TracePoint] = []
     @Published private(set) var receiving = false
+    @Published private(set) var displayHRV: Double?
+    @Published private(set) var hrvState = "waiting"
+    @Published private(set) var progressSeconds = 0
     private(set) var duration = 0.0
     private let core: Core
     private var model: JSValue?
@@ -22,6 +25,7 @@ final class LivePracticeTrace: ObservableObject {
         self.duration=duration
         points.removeAll()
         receiving=false
+        displayHRV=nil; hrvState="waiting"; progressSeconds=0
         model=duration > 0 ? core.call("createPracticeTrace",[]) : nil
     }
 
@@ -29,6 +33,7 @@ final class LivePracticeTrace: ObservableObject {
         guard let model else {return}
         _ = core.call("practiceTraceBreak",[model,time])
         receiving=false
+        displayHRV=nil; hrvState="waiting"; progressSeconds=0
     }
 
     func receive(_ row: Row, at time: Double) {
@@ -39,6 +44,9 @@ final class LivePracticeTrace: ObservableObject {
         let point=TracePoint(time:time,hr:(update["hr"] as? NSNumber)?.doubleValue,
                              hrv:(update["hrv"] as? NSNumber)?.doubleValue,
                              hrSegment:hrSegment.intValue,hrvSegment:hrvSegment.intValue)
+        displayHRV=(update["displayHrv"] as? NSNumber)?.doubleValue
+        hrvState=update["hrvState"] as? String ?? "waiting"
+        progressSeconds=(update["progressSeconds"] as? NSNumber)?.intValue ?? 0
         receiving=point.hr != nil || point.hrv != nil
         if receiving || !points.isEmpty {points.append(point)}
     }
@@ -53,12 +61,14 @@ struct PracticeTraceSection: View {
         if !trace.points.isEmpty {
             Section("Live heart chart") {
                 TraceLane(title:"Heart rate",unit:"bpm",points:trace.points,value:\.hr,segment:\.hrSegment,
-                          duration:trace.duration,color:theme.accent,receiving:trace.receiving)
+                          duration:trace.duration,color:theme.accent,latest:trace.receiving ? trace.points.last?.hr : nil)
                 TraceLane(title:"HRV · 30-second RMSSD",unit:"ms",points:trace.points,value:\.hrv,segment:\.hrvSegment,
-                          duration:trace.duration,color:theme.secondaryTrace,receiving:trace.receiving)
+                          duration:trace.duration,color:theme.secondaryTrace,latest:trace.displayHRV)
                 if paused {Text("Paused").font(.caption)}
                 else if !trace.receiving {Text("Waiting for fresh beats").font(.caption)}
-                else if trace.points.last?.hrv == nil {Text("HRV needs 30 seconds of continuous, usable beat intervals.").font(.caption)}
+                else if trace.hrvState == "waiting" {Text("Waiting for beat intervals from your strap.").font(.caption)}
+                else if trace.hrvState == "warming" {Text("Collecting beat intervals for HRV · \(trace.progressSeconds) of 30 s").font(.caption).monospacedDigit()}
+                else if trace.hrvState == "quality" {Text("Waiting for clearer beat intervals. Check strap contact.").font(.caption)}
             }
         }
     }
@@ -71,13 +81,12 @@ private struct TraceLane: View {
     let segment: KeyPath<TracePoint,Int>
     let duration: Double
     let color: Color
-    let receiving: Bool
+    let latest: Double?
 
     var body: some View {
         let values=points.compactMap { $0[keyPath:value] }
         let low=max(0,floor((values.min() ?? 0)/10)*10)
         let high=max(low+10,ceil((values.max() ?? 10)/10)*10)
-        let latest=receiving ? points.last?[keyPath:value] : nil
         VStack(alignment:.leading,spacing:5) {
             HStack {
                 Text(title).font(.subheadline.weight(.semibold))
@@ -96,7 +105,7 @@ private struct TraceLane: View {
                     context.stroke(grid,with:.color(.secondary.opacity(0.25)),lineWidth:1)
                     var path=Path(), starts=Path(), previousSegment: Int?
                     for point in points {
-                        guard let reading=point[keyPath:value] else {previousSegment=nil;continue}
+                        guard let reading=point[keyPath:value] else {continue}
                         let x=CGFloat(min(1,max(0,point.time/max(1,duration))))*size.width
                         let y=1+CGFloat((high-reading)/(high-low))*(size.height-2)
                         let position=CGPoint(x:x,y:y)

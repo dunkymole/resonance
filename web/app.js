@@ -193,23 +193,6 @@ function tick(){
 }
 let subscription=null;
 let attempt=null;
-function beginAttempt(){
-  attempt={started:performance.now(),step:'Choose a strap',failure:'',intentional:false,subscribed:false,received:false};
-  el('strapEvents').replaceChildren();el('strapDetails').hidden=false;
-}
-function traceConnection(text){
-  if(!attempt)return;
-  const list=el('strapEvents');
-  if(list.children.length>=16)return;
-  const entry=document.createElement('li');
-  entry.textContent=((performance.now()-attempt.started)/1000).toFixed(1)+' s · '+text;
-  list.append(entry);
-}
-function beginStep(step){
-  attempt.step=step;
-  traceConnection(step);
-}
-
 const windowsPairHint=/Windows/i.test(navigator.userAgentData?.platform || navigator.userAgent)
   ? ' If Windows shows Add a device for your H10, open it and choose Pair or Connect.' : '';
 const strapHelp='Moisten the strap electrodes and close other apps using the H10.';
@@ -235,24 +218,20 @@ function checkStrapSignal(now=performance.now()){
     if(sub.lastPacket!==null)sensorStatus('H10 connected. Waiting for the next measurement.');
     return;
   }
-  if(!sub.silenceLogged){
-    sub.silenceLogged=true;
-    traceConnection(sub.count?'Measurements paused':'No first notification after 8 seconds');
-  }
-  sensorStatus((sub.count?'H10 stopped sending measurements. ':'H10 connected, but no measurements arrived. ')+strapHelp+(sub.count?'':windowsPairHint)+' The app is still listening.');
+  sensorStatus((sub.lastPacket!==null?'H10 stopped sending measurements. ':'H10 connected, but no measurements arrived. ')+strapHelp+(sub.lastPacket!==null?'':windowsPairHint)+' The app is still listening.');
 }
 function packet(event){
   const sub=subscription;
   if(!sub || event.target!==sub.characteristic || !sub.device.gatt.connected)return;
   const view=event.target.value;
   if(!view)return;
-  sub.lastPacket=performance.now();sub.count++;sub.gap=false;
-  if(!attempt.received){attempt.received=true;traceConnection('First notification received');}
+  sub.lastPacket=performance.now();sub.gap=false;
+  attempt.received=true;
   const bytes=new Uint8Array(view.buffer,view.byteOffset,view.byteLength);
   let data;try{data=parseHR(bytes);}catch{data={rr:[],parseError:true};}
   sensorStatus(data.parseError?'H10 sent an unreadable measurement.':
     data.contact===false?'H10 reports poor electrode contact. Moisten and adjust the strap.':
-    data.bpm+' bpm · '+(data.rr.length?data.rr.length+' RR in last packet':'Heart rate received; no RR intervals in this packet'));
+    data.bpm>0?'Connected · '+data.bpm+' bpm':'Connected · Waiting for heart rate');
   if(!run || run.preview || player.paused || player.ended || player.seeking)return;
   if(run.mode==='Practice'){livePracticeChart.packet(player.currentTime,data);return;}
   sync();const s=run.stages[stageIndex];
@@ -264,10 +243,9 @@ function clearSubscription(){
 }
 function strapDisconnected(event){
   if(event.target!==sensor || sensor.gatt.connected)return;
-  traceConnection('GATT disconnected');
   clearSubscription();
-  let reason='H10 disconnected during setup ('+(attempt?.step || 'connecting')+').';
-  if(attempt?.subscribed)reason='H10 subscribed, then disconnected before the first measurement.';
+  let reason='H10 disconnected while connecting.';
+  if(attempt?.subscribed)reason='H10 disconnected before the first heart-rate reading.';
   if(attempt?.received)reason='H10 connection lost after receiving measurements.';
   sensorStatus(attempt?.failure || (attempt?.intentional?'H10 disconnected by you.':reason+(attempt?.received?'':windowsPairHint)+' '+strapHelp+' Then reconnect.'));
 
@@ -295,39 +273,36 @@ async function connect(choose=false){
       if(attempt)attempt.intentional=true;
       sensor.gatt.disconnect();return;
     }
-    beginAttempt();
+    attempt={step:'Choose a strap',failure:'',intentional:false,subscribed:false,received:false};
     if(choose || !sensor){
-      beginStep('Choose a strap');
       const next=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'Polar H10'}],optionalServices:['heart_rate']});
       if(sensor)sensor.removeEventListener('gattserverdisconnected',strapDisconnected);
       sensor=next;
     }
     clearSubscription();
     sensor.addEventListener('gattserverdisconnected',strapDisconnected);
-    beginStep('Connect to H10');sensorStatus('Connecting to H10…'+windowsPairHint);
+    attempt.step='Connect to H10';sensorStatus('Connecting to H10…'+windowsPairHint);
     const gatt=await sensor.gatt.connect();
-    beginStep('Find the heart-rate service');sensorStatus('Connected. Finding heart-rate service…'+windowsPairHint);
+    attempt.step='Find the heart-rate service';sensorStatus('Connected. Finding heart-rate service…'+windowsPairHint);
     const service=await gatt.getPrimaryService('heart_rate');
-    beginStep('Find heart-rate measurements');
+    attempt.step='Find heart-rate measurements';
     reading=await service.getCharacteristic('heart_rate_measurement');
-    beginStep('Subscribe to heart-rate measurements');sensorStatus('Enabling heart-rate notifications…'+windowsPairHint);
-    const sub={device:sensor,characteristic:reading,ready:false,count:0,lastPacket:null,silenceLogged:false,gap:false};
+    attempt.step='Subscribe to heart-rate measurements';sensorStatus('Enabling heart-rate notifications…'+windowsPairHint);
+    const sub={device:sensor,characteristic:reading,ready:false,lastPacket:null,gap:false};
     subscription=sub;
     reading.addEventListener('characteristicvaluechanged',packet);
     await reading.startNotifications();
     if(sub!==subscription || !sensor.gatt.connected)return;
-    sub.started=performance.now();sub.ready=true;attempt.subscribed=true;traceConnection('Notifications enabled');
-    if(!sub.count)sensorStatus('H10 connected. Waiting for its first heart-rate measurement.'+windowsPairHint);
+    sub.started=performance.now();sub.ready=true;attempt.subscribed=true;
+    if(sub.lastPacket===null)sensorStatus('H10 connected. Waiting for its first heart-rate measurement.'+windowsPairHint);
     el('connect').textContent='Disconnect strap';el('chooseStrap').hidden=true;
     try{localStorage.setItem('resonance.strapId',sensor.id);}catch{}
   }catch(e){
     if(attempt.step==='Choose a strap' && e.name==='NotFoundError'){
-      traceConnection('Device selection cancelled');return;
+      return;
     }
-    // DOMException names identify GATT failures without exposing device IDs or names in traces.
     const errorName=e.name || 'Error';
     attempt.failure=attempt.step+' failed ('+errorName+').'+windowsPairHint+' '+strapHelp;
-    traceConnection(attempt.step+' failed ('+errorName+')');
     clearSubscription();sensorStatus(attempt.failure);
     if(sensor?.gatt.connected)sensor.gatt.disconnect();
   }finally{

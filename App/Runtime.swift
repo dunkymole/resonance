@@ -40,7 +40,7 @@ final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         else { centralManagerDidUpdateState(central) }
     }
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
-        guard central.state == .poweredOn else { signalLost(); status("Bluetooth unavailable (\(central.state.rawValue))"); return }
+        guard central.state == .poweredOn else { signalLost(); status("Bluetooth unavailable"); return }
         if scanning && device == nil {
             status("Looking for a worn Polar H10…")
             central.scanForPeripherals(withServices: [service])

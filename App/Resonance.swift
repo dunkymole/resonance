@@ -63,7 +63,7 @@ struct PracticeView: View {
                     PracticeTraceSection(trace:session.practiceTrace,theme:theme,paused:session.paused)
                 }
                 Section("Polar H10") {
-                    Text(session.signal)
+                    Text(session.signal).monospacedDigit()
                     Button("Connect H10") {session.strap.connect()}
                     if !calibrating {Toggle("Show live heart chart",isOn:$showPracticeTrace)}
                 }

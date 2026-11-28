@@ -102,7 +102,7 @@ input[type=range] { min-width: 0; max-width: 100%; min-height: 1.75rem; }
 .panel label:has(#level) { display: flex; align-items: center; gap: 1rem; }
 #level { flex: 1; }
 #audition { margin: .7rem .5rem 0 0; }
-#signal { color: var(--muted); }
+#signal { color: var(--muted); font-variant-numeric: tabular-nums; }
 pre { white-space: pre-wrap; font: inherit; }
 .feedback:has(#ratings:is(:empty,[hidden])):has(#message:empty), [hidden] { display: none !important; }
 @media (max-width: 47rem) {

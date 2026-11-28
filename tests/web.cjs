@@ -49,9 +49,11 @@ async function main(){
       await page.evaluate(()=>{window.earlyHeart=true;});
       await page.getByText('Connect strap',{exact:true}).click();
       await page.waitForFunction(()=>document.querySelector('#signal').textContent.includes('62 bpm'));
-      assert.match(await page.textContent('#signal'),/no RR intervals/);
+      assert.equal(await page.textContent('#signal'),'Connected · 62 bpm');
       await page.evaluate(()=>window.emitHeart([16,63,0,4]));
-      assert.match(await page.textContent('#signal'),/63 bpm.*1 RR/);
+      assert.equal(await page.textContent('#signal'),'Connected · 63 bpm');
+      await page.evaluate(()=>window.emitHeart([0,63]));
+      assert.equal(await page.textContent('#signal'),'Connected · 63 bpm');
       await page.getByText('Disconnect strap',{exact:true}).click();
       await page.getByText('Reconnect strap',{exact:true}).click();
       assert.equal(await page.evaluate(()=>window.chooserCalls),1);
@@ -64,20 +66,15 @@ async function main(){
       assert.equal(await page.evaluate(()=>window.subscriptionStops),0);
       assert.match(await page.textContent('#signal'),/no measurements arrived/);
       await page.evaluate(()=>window.dropStrap());
-      assert.match(await page.textContent('#signal'),/subscribed, then disconnected before the first measurement/);
-      const trace=await page.locator('#strapEvents li').allTextContents();
-      assert.deepEqual(trace.map(line=>line.replace(/^\d+\.\d s . /,'')),[
-        'Connect to H10','Find the heart-rate service','Find heart-rate measurements','Subscribe to heart-rate measurements',
-        'Notifications enabled','No first notification after 8 seconds','GATT disconnected'
-      ]);
+      assert.match(await page.textContent('#signal'),/disconnected before the first heart-rate reading/);
+      assert.equal(await page.locator('#strapDetails, #strapEvents').count(),0);
       await page.evaluate(()=>{window.failSubscription=true;});
       await page.getByText('Reconnect strap',{exact:true}).click();
       assert.match(await page.textContent('#signal'),/Subscribe to heart-rate measurements failed \(NetworkError\)/);
-      assert.match(await page.textContent('#strapEvents'),/failed \(NetworkError\).*GATT disconnected/);
       await page.evaluate(()=>{window.failSubscription=false;});
       await page.getByText('Reconnect strap',{exact:true}).click();
       await page.evaluate(()=>window.emitHeart([16,67,0,4,128,3]));
-      assert.match(await page.textContent('#signal'),/67 bpm.*2 RR/);
+      assert.equal(await page.textContent('#signal'),'Connected · 67 bpm');
       assert.equal(await page.inputValue('#tone'),'bells');
       await page.evaluate(()=>localStorage.setItem('resonance.tone','flute'));
       await page.reload();
@@ -122,6 +119,25 @@ async function main(){
       assert.equal(await page.textContent('#telemetryHR'),'70');
       await page.waitForFunction(()=>document.querySelector('#telemetryPlot .trace-hr')?.getAttribute('d')?.startsWith('M'));
       assert.equal(await page.textContent('#telemetryHRV'),'—');
+      // Deliver real-format notifications on a synthetic practice clock. Some
+      // updates carry only bpm; each measured beat alternates 1875/2125 ms.
+      await page.evaluate(()=>{
+        let seconds=4;
+        Object.defineProperty(player,'currentTime',{configurable:true,get:()=>seconds});
+        try {
+          for(let i=0;i<20;i++){
+            seconds+=1;
+            window.emitHeart([0,30]);
+            const raw=i%2===0?1920:2176;
+            seconds+=raw/1024-1;
+            window.emitHeart([16,30,raw&255,raw>>8]);
+          }
+          seconds+=1;
+          window.emitHeart([0,30]);
+        } finally {delete player.currentTime;}
+      });
+      assert.equal(await page.textContent('#telemetryHRV'),'250');
+      await page.waitForFunction(()=>document.querySelector('#telemetryPlot .trace-hrv')?.getAttribute('d')?.includes('L'));
       await page.click('#pause'); await page.waitForFunction(()=>player.paused);
       await page.getByText('Practice paused',{exact:true}).waitFor();
       await page.click('#pause'); await page.waitForFunction(()=>!player.paused);

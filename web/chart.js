@@ -39,7 +39,7 @@ function setupPracticeChart(){
       }
       let path='',previous=null;
       for(const p of points){
-        if(p[key]===null){previous=null;continue;}
+        if(p[key]===null)continue;
         const join=previous && previous[key+'Segment']===p[key+'Segment'];
         const pos=x(p.t).toFixed(2)+' '+y(p[key]).toFixed(2);
         // A microscopic segment with a round line cap also shows isolated samples.
@@ -47,7 +47,7 @@ function setupPracticeChart(){
         previous=p;
       }
       svg('path',{d:path,class:'trace-line trace-'+key},content);
-      svg('text',{x:0,y:top-10,class:'trace-axis-unit'},content,key==='hr'?'bpm':'ms');
+      svg('text',{x:left,y:top-8,class:'trace-axis-unit'},content,key==='hr'?'Heart rate (bpm)':'HRV (ms)');
     }
     for(const fraction of [0,.5,1]){
       svg('text',{x:x(duration*fraction),y:207,'text-anchor':fraction===0?'start':fraction===1?'end':'middle'},
@@ -83,9 +83,11 @@ function setupPracticeChart(){
       const point=practiceTracePacket(model,t,measurement);
       points.push(point);elapsed=t;stale=false;paused=false;
       if(point.hr!==null || point.hrv!==null)box.hidden=false;
-      readouts(point);
-      state.textContent=measurement.parseError?'Unreadable strap measurement':measurement.contact===false?'Poor electrode contact':
-        !measurement.rr.length?'Waiting for RR intervals':point.hrv===null?'Collecting 30 seconds of clean RR intervals':'';
+      readouts({hr:point.hr,hrv:point.displayHrv});
+      state.textContent=measurement.parseError?'Unreadable strap measurement':measurement.contact===false?'Check strap contact':
+        point.hrvState==='waiting'?'Waiting for beat intervals from your strap. Check the fit if this persists.':
+        point.hrvState==='quality'?'HRV needs a steadier signal. Check strap contact.':
+        point.hrvState==='warming'?'Collecting beat intervals for HRV: '+point.progressSeconds+' of 30 seconds.':'';
       draw();
     },
     gap,

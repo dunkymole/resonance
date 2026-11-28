@@ -2,6 +2,17 @@ import XCTest
 @testable import Resonance
 
 final class SessionTests: XCTestCase {
+    @MainActor func testStableHeartRateStatusAcrossPacketTypes() {
+        let session=Session()
+        session.strap.receive(Data([0x10,60,0,4]))
+        let status=session.signal
+        XCTAssertEqual(status,"Connected · 60 bpm")
+        session.strap.receive(Data([0,60]))
+        XCTAssertEqual(session.signal,status)
+        session.strap.receive(Data([0x04,60]))
+        XCTAssertEqual(session.signal,"Check strap contact")
+    }
+
     @MainActor func testPracticeStopsWithoutSaving() throws {
         let session = Session()
         let before=session.files
@@ -50,7 +61,13 @@ final class SessionTests: XCTestCase {
         let before=try XCTUnwrap(chart.points.last)
         XCTAssertEqual(before.hr,60)
         XCTAssertEqual(before.hrv,0)
-        chart.breakSeries(at:45.1)
+        XCTAssertEqual(chart.hrvState,"ready")
+        XCTAssertEqual(chart.displayHRV,0)
+        chart.receive(["bpm":60,"rr":[Int]()],at:45.5)
+        XCTAssertNil(chart.points.last?.hrv)
+        XCTAssertEqual(chart.displayHRV,0)
+        chart.breakSeries(at:45.6)
+        XCTAssertNil(chart.displayHRV)
         XCTAssertFalse(chart.receiving)
         chart.receive(["bpm":61,"rr":[1000],"contact":true],at:46.2)
         let after=try XCTUnwrap(chart.points.last)

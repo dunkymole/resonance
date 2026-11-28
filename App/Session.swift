@@ -29,6 +29,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private var timer: Timer?
     private var stages: [Row] = [], logs: [Row] = [], packets: [Row] = []
     private var index = 0, id = UUID(), started = Date(), lastPacket = -Double.infinity
+    private var signalTimeout: DispatchWorkItem?
     private var interrupted = false
     private let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     var current: Row { stages.indices.contains(index) ? stages[index] : [:] }
@@ -37,7 +38,10 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     override init() {
         super.init()
         refresh()
-        strap.status = { [weak self] in self?.signal = $0 }
+        strap.status = { [weak self] message in
+            self?.signalTimeout?.cancel()
+            self?.signal = message
+        }
         strap.receive = { [weak self] in self?.receive($0) }
         strap.signalLost = { [weak self] in self?.breakPracticeTrace() }
         let commands = MPRemoteCommandCenter.shared()
@@ -69,8 +73,16 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         lastPacket = ProcessInfo.processInfo.systemUptime
         let bytes = Array(data)
         var row = core.call("parseHR", [bytes])?.toDictionary() as? Row ?? ["rr":[Int](),"parseError":true]
-        let count = (row["rr"] as? [NSNumber])?.count ?? 0
-        signal = row["parseError"] != nil ? "Malformed H10 packet" : (row["contact"] as? Bool == false ? "Poor strap contact" : "H10 · \(count) RR in last packet")
+        let status: String
+        if row["parseError"] != nil {status="Could not read heart rate"}
+        else if row["contact"] as? Bool == false {status="Check strap contact"}
+        else if let bpm=row["bpm"] as? NSNumber, bpm.intValue > 0 {status="Connected · \(bpm.intValue) bpm"}
+        else {status="Waiting for heart rate"}
+        if signal != status {signal=status}
+        signalTimeout?.cancel()
+        let timeout=DispatchWorkItem { [weak self] in self?.signal="Waiting for heart rate" }
+        signalTimeout=timeout
+        DispatchQueue.main.asyncAfter(deadline:.now()+4,execute:timeout)
         guard active, !paused, !isPreview, let player else { return }
         if !isCalibration {
             practiceTrace.receive(row,at:player.currentTime)
@@ -128,7 +140,6 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
     private func tick() {
         if practiceTrace.receiving, ProcessInfo.processInfo.systemUptime-lastPacket>3 {breakPracticeTrace()}
-        if signal.contains("RR in last packet"), ProcessInfo.processInfo.systemUptime-lastPacket>3 { signal="H10 · waiting for fresh RR data" }
         guard !paused, let player else {return}
         let position = (current["pattern"] as? [Double]).flatMap {core.call("breathPosition",[$0,player.currentTime])?.toDictionary()}
         let next = position?["name"] as? String ?? "Breathe normally"
