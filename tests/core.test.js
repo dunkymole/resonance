@@ -85,6 +85,12 @@ const ocean=ambience('ocean');
 for(let i=Math.round(.28*audioHz);i<surf.length;i++){
  assert.equal(surf[i],ocean[14.75*audioHz+i],'shore recording diverged at sample '+i);
 }
+// At the longest setting the exhale uses the earlier breaker to leave room
+// for a full 15-second retreat. Adding holds must never restart its wave.
+const longShore=cycle([15,10,15,10],'shorewash');
+for(let i=audioHz;i<15*audioHz;i++){
+ assert.equal(longShore[25*audioHz+i],ocean[Math.round(13.95*audioHz)+i]);
+}
 for(const kind of ['stream','rain','forest','ocean']){
  const bed=ambience(kind);assert(bed.length>=20*audioHz);
  assert(Math.abs(bed[0]-bed[bed.length-1])<2500,'loop boundary');

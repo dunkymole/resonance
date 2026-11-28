@@ -6,7 +6,7 @@
 .trace-values .trace-hrv::before { border-top:3px dashed var(--trace-hrv); }
 .trace-values strong { font-size:1.2em; font-variant-numeric:tabular-nums; }
 #telemetryPlot { display:block; width:100%; height:212px; }
-#telemetryPlot text { font:12px system-ui,sans-serif; fill:var(--muted); }
+#telemetryPlot text { font:12px var(--font); fill:var(--muted); }
 .trace-grid { stroke:var(--line); stroke-width:1; }
 .trace-line { fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 .trace-line.trace-hr { stroke:var(--trace-hr); }

@@ -9,6 +9,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     let core = Core(), strap = Strap(), speech = AVSpeechSynthesizer()
     lazy var practiceTrace = LivePracticeTrace(core:core)
     @Published var signal = "Strap disconnected"
+    @Published private(set) var hasLiveIntervals = false
     @Published var title = "Ready"
     @Published var phase = ""
     @Published var cycleProgress = 0.0
@@ -25,16 +26,29 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var results = ""
     @Published var error = ""
     var haptics = false
+    var completionChime = false
     private var player: AVAudioPlayer?
+    private var chimePlayer: AVAudioPlayer?
     private var timer: Timer?
     private var stages: [Row] = [], logs: [Row] = [], packets: [Row] = []
     private var index = 0, id = UUID(), started = Date(), lastPacket = -Double.infinity
     private var signalTimeout: DispatchWorkItem?
+    private var intervalTimeout: DispatchWorkItem?
+    private var lastInterval = -Double.infinity
     private var interrupted = false
     private let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     var current: Row { stages.indices.contains(index) ? stages[index] : [:] }
     var rateKey: String? { (current["rate"] as? NSNumber)?.stringValue }
     var previousRates: [String] { logs.compactMap { ($0["rate"] as? NSNumber)?.stringValue } }
+    var timeLabel: String { isPreview ? "Preview remaining" : isCalibration ? "Stage remaining" : "Session remaining" }
+    func calibrationReady(at uptime: Double = ProcessInfo.processInfo.systemUptime) -> Bool {
+        hasLiveIntervals && uptime-lastInterval < 5
+    }
+    private func clearIntervals() {
+        intervalTimeout?.cancel()
+        lastInterval = -.infinity
+        if hasLiveIntervals { hasLiveIntervals = false }
+    }
     override init() {
         super.init()
         refresh()
@@ -43,7 +57,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
             self?.signal = message
         }
         strap.receive = { [weak self] in self?.receive($0) }
-        strap.signalLost = { [weak self] in self?.breakPracticeTrace() }
+        strap.signalLost = { [weak self] in self?.clearIntervals(); self?.breakPracticeTrace() }
         let commands = MPRemoteCommandCenter.shared()
         commands.pauseCommand.addTarget { [weak self] _ in
             DispatchQueue.main.async { if let self, self.active && !self.paused { self.pauseResume() } }
@@ -79,6 +93,16 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         else if let bpm=row["bpm"] as? NSNumber, bpm.intValue > 0 {status="Connected · \(bpm.intValue) bpm"}
         else {status="Waiting for heart rate"}
         if signal != status {signal=status}
+        if row["parseError"] != nil || row["contact"] as? Bool == false {
+            clearIntervals()
+        } else if let beats=row["rr"] as? [NSNumber], beats.contains(where:{ $0.intValue > 0 }) {
+            intervalTimeout?.cancel()
+            lastInterval = lastPacket
+            if !hasLiveIntervals { hasLiveIntervals = true }
+            let expiry=DispatchWorkItem { [weak self] in self?.clearIntervals() }
+            intervalTimeout=expiry
+            DispatchQueue.main.asyncAfter(deadline:.now()+5,execute:expiry)
+        }
         signalTimeout?.cancel()
         let timeout=DispatchWorkItem { [weak self] in self?.signal="Waiting for heart rate" }
         signalTimeout=timeout
@@ -95,6 +119,15 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
     func start(calibration: Bool, pattern: [Double], minutes: Int, rates: [Double]? = nil, preview: Bool = false) {
         guard !active else {return}
+        guard !calibration || preview || calibrationReady() else {
+            error="Connect your strap and wait for beat intervals to start calibration."
+            return
+        }
+        if let chimePlayer {
+            chimePlayer.stop()
+            self.chimePlayer=nil
+            try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)
+        }
         let arguments: [Any] = rates.map { [$0] } ?? []
         stages = calibration ? (core.call("plan", arguments)?.toArray() as? [Row] ?? []) : [["name":"Practice","seconds":minutes*60,"pattern":pattern]]
         guard !stages.isEmpty else {error="Could not load calibration";return}
@@ -131,17 +164,19 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
             player=try AVAudioPlayer(data:wave(pcm, bed:ambienceSamples, volume:backgroundLevel, seconds:seconds, offset:bedOffset))
             player?.delegate=self
             guard player?.play()==true else {throw CocoaError(.fileReadUnknown)}
-            title=rateKey.map {"Trial · \($0) breaths/min"} ?? name
+            let trials=stages.filter { $0["rate"] != nil }.count
+            let trialIndex=stages.prefix(index+1).filter { $0["rate"] != nil }.count
+            title=rateKey.map {"Trial \(trialIndex) of \(trials) · \($0) breaths/min"} ?? name
             MPRemoteCommandCenter.shared().nextTrackCommand.isEnabled = rateKey != nil
             updateNowPlaying()
             if isCalibration {
-                let announcement = pattern == nil ? "\(name). Breathe normally." : "\(title). Breathe in as the tone rises, and out as it falls."
+                let announcement = pattern == nil ? "\(name). Breathe normally." : title
                 speech.speak(AVSpeechUtterance(string:announcement))
             }
             tick()
             timer?.invalidate()
             timer=Timer.scheduledTimer(withTimeInterval:0.1,repeats:true){[weak self] _ in self?.tick()}
-        } catch {self.error=error.localizedDescription; finish()}
+        } catch {self.error=error.localizedDescription; finish("stopped")}
     }
     private func tick() {
         if practiceTrace.receiving, ProcessInfo.processInfo.systemUptime-lastPacket>3 {breakPracticeTrace()}
@@ -184,13 +219,18 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         if (n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt)==AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue, active, !paused {pauseResume()}
     }
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        if chimePlayer === player {
+            chimePlayer=nil
+            try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)
+            return
+        }
         guard self.player === player else {return}
         if !flag {error="Audio stopped unexpectedly"}
         advance(flag ? "completed" : "audio error", stop: !flag)
     }
     func advance(_ outcome: String, stop: Bool = false) {
         guard active else {return}
-        guard isCalibration else {finish();return}
+        guard isCalibration else {finish(outcome);return}
         var stage=current
         stage["elapsedSeconds"] = outcome=="completed" ? current["seconds"] : player?.currentTime
         stage["outcome"]=outcome; stage["interrupted"]=interrupted; stage["rawPackets"]=packets
@@ -203,14 +243,26 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         logs.append(stage); save(); index+=1
         player?.stop(); speech.stopSpeaking(at:.immediate)
         paused=false
-        if stop || index>=stages.count { finish() } else {playStage()}
+        if stop || index>=stages.count { finish(stop ? outcome : "completed") } else {playStage()}
     }
-    private func finish() {
+    private func finish(_ outcome: String) {
         player?.stop(); player=nil; timer?.invalidate(); timer=nil
         speech.stopSpeaking(at:.immediate)
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-        try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)
-        active=false; paused=false; phase=""; title="Session ended"
+        if completionChime && outcome=="completed" && !isCalibration && !isPreview,
+           let bell=core.recording("bells") {
+            let seconds=min(2,Double(bell.count)/12000)
+            chimePlayer=try? AVAudioPlayer(data:wave(bell,bed:[0],volume:0,seconds:seconds,offset:0))
+            chimePlayer?.delegate=self
+            chimePlayer?.volume=0.55
+        }
+        if chimePlayer?.play() != true {
+            chimePlayer=nil
+            try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)
+        }
+        active=false; paused=false; phase=""
+        let name = isPreview ? "Preview" : isCalibration ? "Calibration" : "Practice"
+        title=name+(outcome=="completed" ? " complete" : " stopped")
         if isCalibration {refresh()}
     }
     func save() {

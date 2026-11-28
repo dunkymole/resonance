@@ -18,6 +18,11 @@ struct PracticeView: View {
     @AppStorage("holdOut") private var holdOut = 0.0
     @AppStorage("minutes") private var minutes = 5
     @AppStorage("haptics") private var haptics = false
+    @AppStorage("completionChime") private var completionChime = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("animateWithReducedMotion") private var animateWithReducedMotion = false
+    private enum Focus: Hashable { case preview, pause }
+    @AccessibilityFocusState private var focus: Focus?
     @AppStorage("practiceTheme") private var theme = PracticeTheme.tide
     @AppStorage("showPracticeTrace") private var showPracticeTrace = true
     @AppStorage("tone") private var tone = "bells"
@@ -34,16 +39,23 @@ struct PracticeView: View {
                     Text("Practice").tag(false); Text("Calibration").tag(true)
                 }.pickerStyle(.segmented).disabled(session.active)
                 Section {
-                    Text(session.title).font(.title2.bold())
+                    if !session.active || (calibrating && !session.isPreview) {
+                        Text(session.title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    }
                     if session.active {
                         if let pattern=session.current["pattern"] as? [Double] {
                             BreathDial(pattern:pattern, progress:session.cycleProgress,
                                        phase:session.paused ? "Paused" : session.phase,
-                                       secondsLeft:session.stageSecondsLeft, theme:theme)
+                                       secondsLeft:session.stageSecondsLeft, timeLabel:session.timeLabel,
+                                       showMotion:!reduceMotion || animateWithReducedMotion, theme:theme)
                         } else {
-                            Text(session.paused ? "Paused" : session.phase).font(.largeTitle)
+                            VStack(spacing:4) {
+                                Text(session.paused ? "Paused" : session.phase).font(.largeTitle.weight(.semibold))
+                                RemainingTime(label:session.timeLabel,seconds:session.stageSecondsLeft)
+                            }.frame(maxWidth:.infinity)
                         }
                         Button(session.paused ? "Resume" : "Pause") {session.pauseResume()}
+                            .accessibilityFocused($focus,equals:.pause)
                         if session.rateKey != nil {Button("Skip this rate") {session.advance("skipped")}}
                         Button(session.isPreview ? "Stop preview" : "Stop", role:.destructive) {session.advance("stopped",stop:true)}
                     } else {
@@ -52,8 +64,19 @@ struct PracticeView: View {
                             Slider(value:Binding(get:{Double(minutes)},set:{minutes=Int($0.rounded())}),in:1...60,step:1) {
                                 Text("Session duration")
                             }.accessibilityValue(Text("\(minutes) minutes"))
+                            Text(patternSummary).font(.subheadline)
+                        } else {
+                            Text("Allow 21 minutes. Compare five breathing rates today, then repeat promising rates on another day.")
+                            Text("Calibration needs live beat intervals from your strap. Practice works without it.").font(.subheadline)
+                            Text(session.signal).monospacedDigit()
+                            if !session.hasLiveIntervals {
+                                Button("Connect strap") {session.strap.connect()}
+                            }
                         }
                         Button(calibrating ? "Start calibration" : "Start practice") {start(calibrating)}
+                            .disabled(calibrating && !session.hasLiveIntervals)
+                        Button("Preview one breath") {start(false,preview:true)}
+                            .accessibilityFocused($focus,equals:.preview)
                         Text(guidanceDescription)
                     }
                 }
@@ -64,10 +87,12 @@ struct PracticeView: View {
                 if session.active && !calibrating && !session.isPreview && showPracticeTrace {
                     PracticeTraceSection(trace:session.practiceTrace,theme:theme,paused:session.paused)
                 }
-                Section("Polar H9 / H10") {
+                if !calibrating || session.active {
+                  Section("Polar H9 / H10") {
                     Text(session.signal).monospacedDigit()
                     Button("Connect strap") {session.strap.connect()}
                     if !calibrating {Toggle("Show live heart chart",isOn:$showPracticeTrace)}
+                  }
                 }
                 if !session.active {
                     Section("Sound") {
@@ -81,7 +106,7 @@ struct PracticeView: View {
                             Text("Rainforest birds & insects").tag("forest"); Text("None").tag("off")
                         }
                         Slider(value:$backgroundLevel,in:0...1) {Text("Background volume")}
-                        Button("Preview one breath") {start(false,preview:true)}
+                        Toggle("Chime when practice ends",isOn:$completionChime)
                         Link("Sound credits",destination:URL(string:"https://github.com/dunkymole/resonance/blob/main/SOUND-CREDITS.md")!)
                     }
                     Section(calibrating ? "Guidance" : "Daily pattern") {
@@ -92,6 +117,9 @@ struct PracticeView: View {
                             duration("Hold after exhale", $holdOut, 0...10)
                         }
                         Toggle("Haptic cues while unlocked",isOn:$haptics)
+                        if reduceMotion {
+                            Toggle("Animate the breathing dial",isOn:$animateWithReducedMotion)
+                        }
                     }
                     Section {
                         DisclosureGroup("What is resonance breathing?") {
@@ -103,7 +131,7 @@ struct PracticeView: View {
                         }
                         if calibrating {
                             Text("Estimate a comfortable training pace. The strap measures heartbeats. Actual breathing is unmeasured.")
-                            Text("21 minutes · settle, breathe normally, then try five rates. Rate comfort during each rest or after the session.")
+                            Text("Rate comfort during each rest or after the session.")
                         }
                     }
                 }
@@ -136,6 +164,7 @@ struct PracticeView: View {
                             if !comparison.isEmpty { Text(comparison) }
                             if !retest.isEmpty {
                                 Button("Repeat promising rates in reverse order") { start(true, rates:retest) }
+                                    .disabled(!session.hasLiveIntervals)
                             }
                             if let suggested {
                                 Button("Save suggested daily pattern") {
@@ -162,6 +191,16 @@ struct PracticeView: View {
         }
         .tint(theme.accent)
         .preferredColorScheme(theme.isDark ? .dark : .light)
+        .onChange(of:calibrating) { _,_ in session.title="Ready";session.error="" }
+        .onChange(of:session.active) { _,active in
+            if active {focus = .pause} else if session.isPreview {focus = .preview}
+        }
+    }
+    private var patternSummary: String {
+        let parts=[("in",inhale),("hold",holdIn),("out",exhale),("hold",holdOut)]
+        return parts.filter { $0.1>0 }.map { label,seconds in
+            "\(seconds.formatted(.number.precision(.fractionLength(0...1)))) s \(label)"
+        }.joined(separator:" · ")
     }
     private var guidanceDescription: String {
         switch tone {
@@ -173,6 +212,7 @@ struct PracticeView: View {
     private func start(_ calibration: Bool, rates: [Double]? = nil, preview: Bool = false) {
         comparison=""; suggested=nil; retest=[]
         session.haptics=haptics
+        session.completionChime=completionChime
         session.tone=tone;session.background=background;session.backgroundLevel=backgroundLevel
         session.start(calibration:calibration,pattern:[inhale,holdIn,exhale,holdOut],minutes:minutes,rates:rates,preview:preview)
     }
@@ -181,12 +221,27 @@ struct PracticeView: View {
     }
 }
 
+private struct RemainingTime: View {
+    let label: String
+    let seconds: Int
+    var body: some View {
+        VStack(spacing:1) {
+            Text(label).font(.caption)
+            Text(String(format:"%d:%02d",seconds/60,seconds%60)).monospacedDigit()
+        }.accessibilityElement(children:.ignore)
+         .accessibilityLabel(Text(label)).accessibilityValue(Text("\(seconds) seconds"))
+    }
+}
+
 private struct BreathDial: View {
     let pattern: [Double]
     let progress: Double
     let phase: String
     let secondsLeft: Int
+    let timeLabel: String
+    let showMotion: Bool
     let theme: PracticeTheme
+    @ScaledMetric(relativeTo:.largeTitle) var phaseSize: CGFloat = 38
     var body: some View {
         ZStack {
             Canvas { context, size in
@@ -206,18 +261,18 @@ private struct BreathDial: View {
                     context.stroke(arc, with:.color(color), lineWidth:9)
                     start += sweep
                 }
+                guard showMotion else { return }
                 let angle = progress * 2 * Double.pi
                 let x = centre.x + radius * CGFloat(sin(angle))
                 let y = centre.y - radius * CGFloat(cos(angle))
                 let marker = Path(ellipseIn:CGRect(x:x-7, y:y-7, width:14, height:14))
                 context.fill(marker, with:.color(.white))
                 context.stroke(marker, with:.color(theme.pacer), lineWidth:2)
-            }
+            }.accessibilityHidden(true)
             VStack(spacing:4) {
-                Text(phase).font(.system(.largeTitle, design:.serif)).lineLimit(1).minimumScaleFactor(0.65)
-                Text(String(format:"%d:%02d",secondsLeft/60,secondsLeft%60)).monospacedDigit()
-                    .accessibilityLabel("Time remaining")
-                    .accessibilityValue("\(secondsLeft) seconds")
+                Text(phase).font(.system(size:phaseSize,weight:.semibold)).lineLimit(2)
+                    .multilineTextAlignment(.center).minimumScaleFactor(0.75)
+                RemainingTime(label:timeLabel,seconds:secondsLeft)
             }.padding(.horizontal,26)
         }
         .aspectRatio(1, contentMode:.fit)

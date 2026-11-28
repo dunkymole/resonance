@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123e42">
 <title>Resonance · Breathing practice</title><link rel="manifest" href="web/app.webmanifest"><link rel="icon" href="web/icon192.png"><link rel="stylesheet" href="web/style.css">
 <script src="web/theme.js"></script><link rel="stylesheet" href="web/chart.css">
-<script defer src="App/live.js"></script><script defer src="web/chart.js"></script><script defer src="App/core.js"></script><script defer src="web/app.js"></script></head>
+<script defer src="App/live.js"></script><script defer src="web/chart.js"></script><script defer src="App/core.js"></script><script defer src="web/end-cue.js"></script><script defer src="web/app.js"></script></head>
 <body><header class="masthead">
 <div class="brand"><span class="brand-mark" aria-hidden="true"></span><strong>Resonance</strong></div>
 <label class="theme-control" for="theme">Theme <select id="theme"><option value="tide">Tide</option><option value="dusk">Dusk</option><option value="dune">Dune</option></select></label>
@@ -11,18 +11,26 @@
 
 <div class="orbit"><div class="disc" id="disc"></div>
 <div id="phaseRing" hidden><svg viewBox="0 0 240 240" role="img" aria-labelledby="ringTitle"><title id="ringTitle">Breathing cycle</title><g id="phaseArcs"></g><g id="phaseLabels"></g><circle id="phaseMarker" cx="120" cy="15" r="5"/></svg></div>
-<div class="centre"><h1 id="phase" aria-live="polite">Ready</h1><span id="clock"></span></div></div>
-<p id="guide">Follow the rising notes in and the falling notes out.</p>
+<div class="centre"><h1 id="phase" aria-live="polite">Ready</h1><span id="clock"></span><span id="clockLabel"></span></div></div>
+<p id="patternSummary"></p><p id="guide">Follow the rising notes in and the falling notes out.</p>
 <div id="practiceDuration"><label for="minutes">Session duration</label> <output id="durationValue" for="minutes">5 min</output><input form="settings" id="minutes" type="range" min="1" max="60" step="1" value="5" aria-valuetext="5 minutes"></div>
-<div class="actions"><button id="start">Start practice</button><button id="pause" hidden>Pause</button><button id="skip" hidden>Skip rate</button><button id="stop" hidden>Stop</button></div>
+<div id="calPrep" hidden>
+<p>Calibration takes 21 minutes. Compare two sessions on different days to confirm a comfortable pace.</p>
+<div id="calStrapSlot"></div><p id="calReadiness" role="status"></p>
+<button type="button" class="text-action" id="strapFree">Use Practice without a strap</button>
+</div>
+<div class="actions"><button id="start">Start practice</button><button id="audition">Preview one breath</button><button id="pause" hidden>Pause</button><button id="skip" hidden>Skip rate</button><button id="stop" hidden>Stop</button></div>
+<p id="message" role="status"></p>
 <details class="learn"><summary>What is resonance breathing?</summary>
 <p>Your heart usually speeds up a little as you breathe in and slows as you breathe out. At a particular slow pace, that rhythm can line up with the reflex that keeps blood pressure steady. The rise and fall in heart rate becomes more pronounced. This is called resonance.</p>
 <p>For many people that pace is near six breaths a minute. Five seconds in and five seconds out is one example. Calibration helps you find a pace that feels comfortable and produces a repeatable response on your chest strap.</p>
 <p>Why practise? Slow breathing may help you feel calmer. Across studies of breathing exercises, people reported modest reductions in stress on average. The clearest immediate effect of resonance breathing is a stronger heart-rate rhythm during practice. How relaxed you feel can vary from day to day.</p>
 <p><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7578229/" target="_blank" rel="noopener noreferrer">How resonance works</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/36624160/" target="_blank" rel="noopener noreferrer">Research on breathing and stress</a></p></details></section>
-<div class="panel"><section><h2>Sound</h2><fieldset><label>Guidance tone<select id="tone"><option value="shorewash">Shore wash</option><option value="rainstick">Rainstick</option><option value="keys">Warm keys</option><option value="bells" selected>Soft bells</option></select></label><label>Background loop<select id="bed"><option value="stream">Babbling stream</option><option value="ocean">Ocean waves</option><option value="rain">Soft rain</option><option value="forest">Rainforest birds &amp; insects</option><option value="off">None</option></select></label></fieldset><label>Background volume <input id="level" type="range" min="0" max="1" step=".05" value=".35"></label><button id="audition">Preview one breath</button> <a href="https://github.com/dunkymole/resonance/blob/main/SOUND-CREDITS.md">Sound credits</a></section>
-<section><h2>Polar H9 / H10</h2><p id="signal">Disconnected</p><button id="connect">Connect strap</button> <button id="chooseStrap" hidden>Choose another strap</button></section>
-<section id="practiceSettings"><h2>Session settings</h2><form id="settings"><fieldset><label>Inhale · seconds<input id="inhale" type="number" min=".5" max="15" step=".1" value="4" required></label><label>Exhale · seconds<input id="exhale" type="number" min=".5" max="15" step=".1" value="6" required></label><label>Hold after inhale<input id="holdIn" type="number" min="0" max="10" step=".1" value="0" required></label><label>Hold after exhale<input id="holdOut" type="number" min="0" max="10" step=".1" value="0" required></label></fieldset></form>
+<div class="panel"><section id="soundSettings"><h2>Sound &amp; display</h2><fieldset><label>Guidance tone<select id="tone"><option value="shorewash">Shore wash</option><option value="rainstick">Rainstick</option><option value="keys">Warm keys</option><option value="bells" selected>Soft bells</option></select></label><label>Background loop<select id="bed"><option value="stream">Babbling stream</option><option value="ocean">Ocean waves</option><option value="rain">Soft rain</option><option value="forest">Rainforest birds &amp; insects</option><option value="off">None</option></select></label></fieldset><label>Background volume <input id="level" type="range" min="0" max="1" step=".05" value=".35"></label><label class="end-option"><input id="endCue" type="checkbox"> Play a sound when practice ends</label>
+<label class="dial-motion" for="dialMotion">Dial motion<select id="dialMotion"><option value="system">Use device setting</option><option value="steady">Steady dial</option><option value="full">Full motion</option></select></label>
+<a class="credits" href="https://github.com/dunkymole/resonance/blob/main/SOUND-CREDITS.md">Sound credits</a></section>
+<div id="practiceStrapSlot"><section id="strapPanel" aria-labelledby="strapTitle"><h2 id="strapTitle">Polar H9 / H10</h2><p id="signal">Disconnected</p><button id="connect">Connect strap</button> <button id="chooseStrap" hidden>Choose another strap</button></section></div>
+<section id="practiceSettings"><h2>Breathing pattern</h2><form id="settings"><fieldset><label>Inhale · seconds<input id="inhale" type="number" min=".5" max="15" step=".1" value="4" required></label><label>Exhale · seconds<input id="exhale" type="number" min=".5" max="15" step=".1" value="6" required></label><label>Hold after inhale<input id="holdIn" type="number" min="0" max="10" step=".1" value="0" required></label><label>Hold after exhale<input id="holdOut" type="number" min="0" max="10" step=".1" value="0" required></label></fieldset></form>
 </section></div>
 <details id="practiceChart" class="details practice-chart" open hidden>
 <summary id="telemetryHeading">Live heart rate and HRV</summary>
@@ -35,7 +43,7 @@
 <p id="telemetryStatus"></p>
 </details>
 <section class="details feedback">
-<div id="ratings" hidden></div><p id="message" role="status"></p></section>
+<div id="ratings" hidden></div></section>
 <section class="details" id="calibrationProgress" hidden><h2>Find your practice pace</h2>
 <p id="pairStatus"></p><button id="review" hidden>Compare my sessions</button> <button id="repeat" hidden>Repeat promising rates</button>
 <pre id="report"></pre><button id="savePace" hidden>Save for daily practice</button></section>

@@ -2,6 +2,27 @@ import XCTest
 @testable import Resonance
 
 final class SessionTests: XCTestCase {
+    @MainActor func testCalibrationRequiresRecentBeatIntervals() {
+        let session=Session()
+        session.strap.receive(Data([0,60]))
+        session.start(calibration:true,pattern:[4,0,6,0],minutes:1)
+        XCTAssertFalse(session.active)
+        XCTAssertFalse(session.calibrationReady())
+        session.strap.receive(Data([0x10,60,0,4]))
+        session.strap.receive(Data([0,60]))
+        XCTAssertTrue(session.calibrationReady())
+        XCTAssertFalse(session.calibrationReady(at:ProcessInfo.processInfo.systemUptime+6))
+        session.strap.receive(Data([0x04,60]))
+        XCTAssertFalse(session.calibrationReady())
+        session.strap.receive(Data([0x10,60,0,4]))
+        session.strap.signalLost()
+        XCTAssertFalse(session.calibrationReady())
+        session.start(calibration:false,pattern:[4,0,6,0],minutes:1,preview:true)
+        XCTAssertTrue(session.active,session.error)
+        XCTAssertEqual(session.timeLabel,"Preview remaining")
+        session.advance("completed")
+        XCTAssertEqual(session.title,"Preview complete")
+    }
     @MainActor func testStableHeartRateStatusAcrossPacketTypes() {
         let session=Session()
         session.strap.receive(Data([0x10,60,0,4]))
@@ -27,6 +48,7 @@ final class SessionTests: XCTestCase {
         session.pauseResume()
         session.advance("stopped",stop:true)
         XCTAssertFalse(session.active)
+        XCTAssertEqual(session.title,"Practice stopped")
         XCTAssertEqual(session.error,"")
         XCTAssertEqual(session.practiceTrace.points.compactMap(\.hr),[60])
         session.refresh()
@@ -37,8 +59,10 @@ final class SessionTests: XCTestCase {
         let session=Session()
         session.tone="shorewash"
         let before=Set(session.files)
+        session.strap.receive(Data([0x10,60,0,4]))
         session.start(calibration:true,pattern:[4,0,6,0],minutes:1)
         XCTAssertTrue(session.active,session.error)
+        XCTAssertEqual(session.timeLabel,"Stage remaining")
         session.strap.receive(Data([0x10,60,0,4,128,3]))
         session.pauseResume()
         session.strap.receive(Data([0x10,60,0,4]))

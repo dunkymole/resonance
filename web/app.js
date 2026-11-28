@@ -50,12 +50,12 @@ function selectedCalibrations(){
 function renderPair(){
   const pair=selectedCalibrations();
   const dates=pair.map(s=>s.localDay || s.started.slice(0,10));
-  el('pairStatus').textContent=pair.length===0?'Start your first calibration above. You can compare your pace after recording on two different days.':
+  el('pairStatus').textContent=pair.length===0?'Your first completed calibration will appear here.':
     pair.length===1?'Calibration saved for '+dates[0]+'. Come back on another day to repeat it.':
     'Your latest calibrations from different days are ready to compare: '+dates.reverse().join(' and ')+'.';
   el('review').hidden=pair.length<2;el('review').disabled=!!run;
   confirmed=null;el('report').textContent='';el('savePace').hidden=true;
-  repeatRates=retest(pair);el('repeat').hidden=!repeatRates.length;el('repeat').disabled=!!run;
+  repeatRates=retest(pair);el('repeat').hidden=!repeatRates.length;controls();
 }
 function announce(text){
   if('speechSynthesis' in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(text));}
@@ -67,16 +67,45 @@ function practiceGuide(){
 function modeView(next){
   mode=next;const cal=mode==='Calibration';
   if(cal)livePracticeChart.hide();
-  el('calibrationProgress').hidden=!cal;el('ratings').hidden=!cal;el('practiceSettings').hidden=cal;el('practiceDuration').hidden=cal || !!run;
-  el('guide').textContent=cal?'21 minutes · Settle, breathe normally, then compare five rates. Your strap measures heartbeats; the pacer sets the breathing target.':practiceGuide();
+  el('guide').textContent=cal?'21 minutes to settle, record your baseline and compare five breathing rates.':practiceGuide();
   el('start').textContent='Start '+mode.toLowerCase();
   for(const id of ['practice','calibration'])el(id).setAttribute('aria-pressed',String(id===mode.toLowerCase()));
-  el('settings').querySelector('fieldset').disabled=cal;
+  el('phase').textContent='Ready';el('clock').textContent='';el('clockLabel').textContent='';
+  message('');updatePatternSummary();controls();
+}
+function updatePatternSummary(){
+  const [i,hi,e,ho]=fields.slice(0,4).map(id=>Number(el(id).value));
+  const parts=[i+' s in',hi>0?hi+' s hold':'',e+' s out',ho>0?ho+' s hold':''];
+  el('patternSummary').textContent=i>0&&e>0?parts.filter(Boolean).join(' · '):'';
+}
+function calibrationReady(now=performance.now()){
+  return !!(subscription?.ready && subscription.device.gatt.connected &&
+    subscription.lastRR!=null && now-subscription.lastRR<=6000);
+}
+function updateCalibrationReadiness(now=performance.now()){
+  if(mode!=='Calibration'||run)return;
+  const ready=calibrationReady(now);
+  el('start').disabled=el('repeat').disabled=!ready;
+  const text=ready?'Beat intervals received. Ready to calibrate.':
+    !navigator.bluetooth?'Calibration requires a browser or app with Bluetooth strap support.':
+    subscription?.device.gatt.connected?'Waiting for beat intervals from your strap.':
+    'Connect your strap to measure beat intervals during calibration.';
+  if(el('calReadiness').textContent!==text)el('calReadiness').textContent=text;
 }
 function controls(){
+  const cal=mode==='Calibration',prep=cal&&!run,active=!!run&&!run.preview;
+  const slot=el(prep?'calStrapSlot':'practiceStrapSlot');
+  if(el('strapPanel').parentElement!==slot)slot.append(el('strapPanel'));
+  el('calPrep').hidden=!prep;
+  el('calibrationProgress').hidden=!prep;
+  el('ratings').hidden=!cal||!!run?.preview;
+  el('patternSummary').hidden=cal||!!run;
+  el('soundSettings').hidden=active;
+  el('practiceSettings').hidden=cal||active;
+  el('clockLabel').hidden=!run;
   el('review').disabled=!!run;
-  el('practiceDuration').hidden=!!run || mode==='Calibration';
-  el('audition').disabled=!!run;
+  el('practiceDuration').hidden=!!run || cal;
+  el('audition').hidden=el('audition').disabled=!!run;
   for(const id of ['tone','bed','level'])el(id).disabled=!!run&&!run.preview;
   for(const id of ['practice','calibration','start','repeat','savePace'])el(id).disabled=!!run;
   el('start').hidden=!!run;el('pause').hidden=el('stop').hidden=!run;
@@ -84,6 +113,7 @@ function controls(){
   el('settings').querySelector('fieldset').disabled=!!run || mode==='Calibration';
   el('skip').hidden=!run || !run.stages[stageIndex].rate;
   el('pause').textContent=player.paused?'Resume':'Pause';
+  updateCalibrationReadiness();
 }
 function wave(stages){
   const samples=stages.reduce((sum,s)=>sum+Math.round(s.seconds*audioHz),0);
@@ -104,7 +134,13 @@ function wave(stages){
   }
   return new Blob([bytes],{type:'audio/wav'});
 }
-function stageLabel(s){return s.rate?s.rate+' breaths/min':s.name;}
+function stageLabel(s){
+  if(run.preview)return 'One-breath preview';
+  if(run.mode==='Practice')return '';
+  if(!s.rate)return s.name==='Settle'?'Settle in':s.name==='Rest'?'Rest between trials':'Normal-breathing baseline';
+  const trials=run.stages.filter(stage=>stage.rate);
+  return 'Trial '+(trials.indexOf(s)+1)+' of '+trials.length+' · '+s.rate+' breaths/min';
+}
 function ringPoint(turn,radius=105){
   const angle=turn*2*Math.PI;
   return [120+radius*Math.sin(angle),120-radius*Math.cos(angle)];
@@ -138,6 +174,7 @@ function enter(){
   const s=run.stages[stageIndex];s.outcome='active';
   phaseRing(s.pattern);
   el('guide').textContent=stageLabel(s);
+  el('clockLabel').textContent=run.preview?'Preview remaining':run.mode==='Calibration'?'Stage remaining':'Session remaining';
   if(run.mode==='Calibration' && !run.preview)announce(s.rate?'Trial. '+s.rate+' breaths per minute.':'Breathe normally. '+s.name+'.');
   controls();ratings();
 }
@@ -155,15 +192,19 @@ function sync(){
     closeStage('completed');stageIndex++;enter();storeCalibration(run);
   }
 }
-function finish(outcome){
+function finish(outcome,restoreFocus=true){
   if(!run)return;
   livePracticeChart.finish(player.currentTime);
   sync();closeStage(outcome);const record=run;run=null;player.pause();
   record.stages=record.stages.slice(0,stageIndex+1);phaseRing(null);
   player.removeAttribute('src');player.load();URL.revokeObjectURL(audioURL);audioURL=null;
   if('speechSynthesis' in window)speechSynthesis.cancel();
-  modeView(mode);el('phase').textContent='Finished';el('clock').textContent='';el('disc').style.transform='';
-  controls();ratings();if(record.mode==='Calibration' && !record.preview)storeCalibration(record);message(record.preview?'Preview ended.':'Session ended.');
+  modeView(mode);el('disc').style.transform='';
+  el('phase').textContent=(record.preview?'Preview':record.mode)+(outcome==='completed'?' complete':' stopped');
+  ratings();if(record.mode==='Calibration' && !record.preview)storeCalibration(record);
+  if(outcome==='completed' && record.mode==='Practice' && !record.preview)playPracticeEndCue();
+  else clearPracticeEndCue();
+  if(restoreFocus && record.preview)el('audition').focus();
 }
 const pendingSounds=new Map();
 function loadSound(kind){
@@ -178,15 +219,21 @@ function loadSound(kind){
   return pendingSounds.get(kind);
 }
 let startRequest=0;
-async function start(rates,preview=false){
+async function start(rates,preview=false,focusPreview=preview){
+  if(run || ((preview||mode==='Practice')&&!el('settings').reportValidity()))return;
+  if(!preview && mode==='Calibration' && !calibrationReady()){updateCalibrationReadiness();return;}
+  clearPracticeEndCue();
+  if(!preview && mode==='Practice')preparePracticeEndCue();
   const request=++startRequest, selectedMode=mode, tone=el('tone').value, bed=el('bed').value;
   const recording=guidanceRecording(tone);
   if(!soundSamples.has(recording) || !soundSamples.has(bed)){
     try{await Promise.all([loadSound(recording),loadSound(bed)]);}
-    catch(e){if(request===startRequest)message('Sound unavailable. Try again. '+e.message);return;}
+    catch(e){if(request===startRequest){clearPracticeEndCue();message('Sound unavailable. Try again. '+e.message);}return;}
     if(request!==startRequest || mode!==selectedMode || tone!==el('tone').value || bed!==el('bed').value)return;
   }
   if(run || ((preview||mode==='Practice')&&!el('settings').reportValidity()))return;
+  // Loading the sound can outlast the connection that enabled Start.
+  if(!preview && mode==='Calibration' && !calibrationReady()){updateCalibrationReadiness();return;}
   const nums=fields.map(id=>Number(el(id).value)), now=new Date();
   const stages=preview?[{name:'Preview',pattern:nums.slice(0,4),seconds:nums.slice(0,4).reduce((a,b)=>a+b,0)}]:mode==='Calibration'?plan(rates):[{name:'Practice',pattern:nums.slice(0,4),seconds:nums[4]*60}];
   let offset=0;
@@ -199,6 +246,7 @@ async function start(rates,preview=false){
   audioURL=URL.createObjectURL(wave(stages));player.src=audioURL;
   livePracticeChart.start(!preview && mode==='Practice'?stages[0].seconds:0);
   enter();player.play().catch(e=>{if(run)message('Audio could not start. Tap Resume. '+e.message);});controls();tick();
+  if(focusPreview)el('stop').focus();
 }
 function ratings(){
   const box=el('ratings');box.replaceChildren();if(!last)return;
@@ -257,6 +305,7 @@ function markSensorGap(){
   }
 }
 function checkStrapSignal(now=performance.now()){
+  updateCalibrationReadiness(now);
   const sub=subscription;
   if(!sub || !sub.ready || !sub.device.gatt.connected)return;
   const silent=now-(sub.lastPacket ?? sub.started);
@@ -279,6 +328,9 @@ function packet(event){
   attempt.received=true;
   const bytes=new Uint8Array(view.buffer,view.byteOffset,view.byteLength);
   let data;try{data=parseHR(bytes);}catch{data={rr:[],parseError:true};}
+  if(data.contact===false || data.parseError)sub.lastRR=null;
+  else if(data.rr.some(interval=>interval>0))sub.lastRR=sub.lastPacket;
+  updateCalibrationReadiness();
   sensorStatus(data.parseError?'Strap sent an unreadable measurement.':
     data.contact===false?'Strap reports poor electrode contact. Moisten and adjust the strap.':
     data.bpm>0?'Connected · '+data.bpm+' bpm':'Connected · Waiting for heart rate');
@@ -290,6 +342,7 @@ function packet(event){
 function clearSubscription(){
   if(reading)reading.removeEventListener('characteristicvaluechanged',packet);
   subscription=null;reading=null;
+  updateCalibrationReadiness();
 }
 function strapDisconnected(event){
   if(event.target!==sensor || sensor.gatt.connected)return;
@@ -338,12 +391,13 @@ async function connect(choose=false){
     attempt.step='Find heart-rate measurements';
     reading=await service.getCharacteristic('heart_rate_measurement');
     attempt.step='Subscribe to heart-rate measurements';sensorStatus('Enabling heart-rate notifications…'+windowsPairHint);
-    const sub={device:sensor,characteristic:reading,ready:false,lastPacket:null,gap:false};
+    const sub={device:sensor,characteristic:reading,ready:false,lastPacket:null,lastRR:null,gap:false};
     subscription=sub;
     reading.addEventListener('characteristicvaluechanged',packet);
     await reading.startNotifications();
     if(sub!==subscription || !sensor.gatt.connected)return;
     sub.started=performance.now();sub.ready=true;attempt.subscribed=true;
+    updateCalibrationReadiness();
     if(sub.lastPacket===null)sensorStatus('Strap connected. Waiting for its first heart-rate measurement.'+windowsPairHint);
     el('connect').textContent='Disconnect strap';el('chooseStrap').hidden=true;
     try{localStorage.setItem('resonance.strapId',sensor.id);}catch{}
@@ -361,6 +415,7 @@ async function connect(choose=false){
   }
 }
 el('start').onclick=()=>start();el('practice').onclick=()=>modeView('Practice');el('calibration').onclick=()=>modeView('Calibration');
+el('strapFree').onclick=()=>{modeView('Practice');el('start').focus();};
 el('connect').onclick=()=>connect();
 el('chooseStrap').onclick=()=>connect(true);
 restoreStrap();
@@ -376,7 +431,7 @@ for(const id of ['tone','bed','level']){
   el(id).onchange=()=>{
     try{localStorage.setItem('resonance.'+id,el(id).value);}catch{}
     if(id==='tone' && !run && mode==='Practice')el('guide').textContent=practiceGuide();
-    if(run && run.preview){finish('stopped');start(undefined,true);}
+    if(run && run.preview){finish('stopped',false);start(undefined,true,false);}
   };
 }
 el('guide').textContent=practiceGuide();
@@ -404,9 +459,11 @@ function showDuration(){
   el('minutes').setAttribute('aria-valuetext',minutes+(minutes==='1'?' minute':' minutes'));
 }
 showDuration();
+modeView('Practice');
 el('minutes').oninput=showDuration;
 el('minutes').onchange=()=>{showDuration();savePrefs();};
-el('settings').onchange=()=>{if(el('settings').checkValidity())savePrefs();};
+el('settings').oninput=updatePatternSummary;
+el('settings').onchange=()=>{updatePatternSummary();if(el('settings').checkValidity())savePrefs();};
 player.ontimeupdate=tick;setInterval(tick,160);loadCalibrations().catch(e=>message('Calibration storage unavailable. '+e.message));
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>message('Offline installation unavailable. '+e.message));
 

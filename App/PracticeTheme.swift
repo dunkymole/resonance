@@ -20,12 +20,14 @@ enum PracticeTheme: String, CaseIterable {
 
 struct PacerButtonStyle: ButtonStyle {
     let theme: PracticeTheme
+    @Environment(\.isEnabled) private var enabled
+    init(theme: PracticeTheme) { self.theme=theme }
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
             .frame(maxWidth:.infinity,minHeight:44)
             .foregroundStyle(theme.primaryInk)
-            .background(theme.primary,in:RoundedRectangle(cornerRadius:14))
+            .background(theme.primary.opacity(enabled ? 1 : 0.62),in:RoundedRectangle(cornerRadius:14))
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
     }
 }

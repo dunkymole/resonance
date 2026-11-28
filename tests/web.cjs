@@ -82,15 +82,38 @@ async function main(){
       },options.isMobile?'H9':'H10');
       await page.goto('http://127.0.0.1:'+server.address().port+'/');
       await require('./themes.cjs')(page);
+      assert.equal(await page.locator('#endCue').isChecked(),false,'end sound is opt-in');
+      await page.click('#calibration');
+      assert(await page.locator('#calPrep').isVisible());
+      assert.match(await page.textContent('#calPrep'),/different days|two days/i);
+      assert(await page.locator('#start').isDisabled(),'disconnected calibration cannot start');
+      await page.click('#audition');await page.waitForFunction(()=>run?.preview && !player.paused);
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'stop');
+      assert.equal(await page.textContent('#clockLabel'),'Preview remaining');
+      await page.click('#stop');
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'audition');
+      assert.equal(await page.textContent('#phase'),'Preview stopped');
+      await page.click('#strapFree');
+      assert.equal(await page.textContent('#phase'),'Ready');
+      assert.equal(await page.locator('#practice').getAttribute('aria-pressed'),'true');
+      assert(await page.locator('#start').isEnabled(),'practice works without a strap');
+      await page.click('#calibration');
       await page.evaluate(()=>{window.earlyHeart=true;});
       await page.getByText('Connect strap',{exact:true}).click();
       await page.waitForFunction(()=>document.querySelector('#signal').textContent.includes('62 bpm'));
+      assert(await page.locator('#start').isDisabled(),'heart rate alone is insufficient for calibration');
       assert.equal(await page.textContent('#signal'),'Connected · 62 bpm');
+      await page.evaluate(()=>window.emitHeart([20,62,0,4]));
+      assert(await page.locator('#start').isDisabled(),'poor electrode contact cannot qualify a beat');
       await page.evaluate(()=>window.emitHeart([16,63,0,4]));
+      assert(await page.locator('#start').isEnabled(),'a real-format measured interval enables calibration');
+      assert.equal(await page.evaluate(()=>calibrationReady(performance.now()+7000)),false,'readiness expires with stale beats');
       assert.equal(await page.textContent('#signal'),'Connected · 63 bpm');
       await page.evaluate(()=>window.emitHeart([0,63]));
       assert.equal(await page.textContent('#signal'),'Connected · 63 bpm');
       await page.getByText('Disconnect strap',{exact:true}).click();
+      assert(await page.locator('#start').isDisabled());
+      await page.click('#practice');
       await page.getByText('Reconnect strap',{exact:true}).click();
       assert.equal(await page.evaluate(()=>window.chooserCalls),1);
       await page.reload();
@@ -118,6 +141,8 @@ async function main(){
       assert.equal(await page.evaluate(()=>localStorage.getItem('resonance.tone')),'bells');
       assert.equal(await page.locator('#tone option[value=flute], #tone option[value=handpan]').count(),0);
       assert.deepEqual(await Promise.all(['#inhale','#exhale'].map(id=>page.inputValue(id))),['4','6']);
+      assert.match(await page.textContent('#patternSummary'),/4.*in.*6.*out/i);
+      assert(await page.locator('.actions #audition').isVisible());
       const duration=page.locator('#minutes');
       await duration.focus();await duration.press('End');
       assert.equal(await page.textContent('#durationValue'),'60 min');
@@ -128,6 +153,12 @@ async function main(){
       assert.equal(await page.textContent('#durationValue'),'1 min');
       await page.selectOption('#bed','off');
       await page.click('#audition');await page.waitForFunction(()=>!player.paused && run.preview);
+      await page.emulateMedia({reducedMotion:'reduce'});
+      assert.equal(await page.locator('#phaseMarker').isVisible(),false);
+      await page.selectOption('#dialMotion','full');
+      assert(await page.locator('#phaseMarker').isVisible(),'a full-dial choice overrides device motion preference');
+      await page.selectOption('#dialMotion','system');
+      await page.emulateMedia({reducedMotion:'no-preference'});
       const exactSolo=await page.evaluate(async()=>{
         const body=new DataView(await (await fetch(player.src)).arrayBuffer());
         const expected=cycle(run.stages[0].pattern,'bells');
@@ -180,10 +211,26 @@ async function main(){
       await page.click('#stop');
       await page.selectOption('#bed','rain');
       assert.equal(await page.locator('#history, #buzz').count(),0);
-      await page.evaluate(()=>{window.spoken=[];announce=text=>window.spoken.push(text);});
+      await page.check('#endCue');
+      await page.evaluate(()=>{
+        window.spoken=[];announce=text=>window.spoken.push(text);
+        window.endCues=0;
+        const play=playPracticeEndCue;
+        playPracticeEndCue=()=>{window.endCues++;play();};
+      });
+      await page.click('#audition');
+      await page.waitForFunction(()=>run?.preview && !player.paused && player.duration>0);
+      await page.evaluate(()=>{player.currentTime=player.duration-.15;});
+      await page.waitForFunction(()=>!run);
+      assert.equal(await page.textContent('#phase'),'Preview complete');
+      assert.equal(await page.evaluate(()=>document.activeElement.id),'audition');
+      assert.equal(await page.evaluate(()=>window.endCues),0,'preview has no end sound');
       await page.click('#start');
       assert.deepEqual(await page.evaluate(()=>window.spoken),[]);
       assert.equal(await page.textContent('#stop'),'Stop');
+      assert.equal(await page.textContent('#clockLabel'),'Session remaining');
+      assert.equal(await page.locator('#soundSettings').isVisible(),false);
+      assert.equal(await page.locator('#practiceSettings').isVisible(),false);
       await page.waitForFunction(()=>!player.paused && player.currentTime>0);
       await checkRing(page,[4,0,6,0],[[2,'Inhale'],[4,'Exhale'],[9.99,'Exhale'],[10.01,'Inhale']]);
       await page.getByText('Reconnect strap',{exact:true}).click();
@@ -223,6 +270,12 @@ async function main(){
       assert.deepEqual(frozen[0],frozen[1],'phase marker freezes with audio');
       await page.click('#pause'); await page.waitForFunction(()=>!player.paused);
       await page.click('#stop');
+      assert.equal(await page.evaluate(()=>window.endCues),0,'manual stop has no end sound');
+      await page.click('#start');await page.waitForFunction(()=>run && !player.paused && player.duration>0);
+      await page.evaluate(()=>{player.currentTime=player.duration-.15;});
+      await page.waitForFunction(()=>!run);
+      assert.equal(await page.textContent('#phase'),'Practice complete');
+      assert.equal(await page.evaluate(()=>window.endCues),1,'a completed practice triggers the opted-in cue');
       assert.equal(await page.evaluate(async()=>{
         const db=await database;
         return new Promise((resolve,reject)=>{
@@ -233,8 +286,11 @@ async function main(){
       assert.equal(await page.locator('#calibrationProgress').isVisible(),false);
       await page.click('#calibration');assert(await page.locator('#calibrationProgress').isVisible());
       assert.equal(await duration.isVisible(),false);
-      assert.equal(await page.locator('#review').isVisible(),false);await page.click('#start');
+      assert.equal(await page.locator('#review').isVisible(),false);
+      await page.evaluate(()=>window.emitHeart([16,70,0,4]));
+      await page.click('#start');
       await page.waitForFunction(()=>!player.paused && player.currentTime>0);
+      assert.equal(await page.textContent('#clockLabel'),'Stage remaining');
       assert.equal(await page.locator('#phaseRing').isVisible(),false,'settling uses natural breathing');
       await page.evaluate(()=>{player.currentTime=182;});
       await page.waitForFunction(()=>{
@@ -243,11 +299,13 @@ async function main(){
         return run.stages[2].rawPackets.length>0;
       });
       assert((await page.evaluate(()=>window.spoken)).some(text=>text.includes('6.5 breaths per minute')));
+      assert.match(await page.textContent('#guide'),/trial 1 of 5.*6\.5/i);
       await page.click('#skip');await page.locator('#ratings select').selectOption('2');await page.click('#stop');
       await page.waitForFunction(()=>calibrations.length===1 && calibrations[0].stages.length===4 && calibrations[0].stages[3].outcome==='stopped');
       await page.evaluate(()=>navigator.serviceWorker.ready);
       await context.setOffline(true);await page.reload();await page.waitForFunction(()=>calibrations.length===1);
       const data=await page.evaluate(()=>calibrations[0]);
+      assert(await page.locator('#endCue').isChecked());
       assert.equal('notes' in data,false);
       assert.deepEqual(data.stages[2].rawPackets[0].rr,[1024,896]);
       assert.equal(data.stages[2].outcome,'skipped');
