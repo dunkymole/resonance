@@ -1,0 +1,35 @@
+name: Package iPhone app
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'App/**'
+      - 'project.yml'
+      - '.github/workflows/device.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Build device executable and package for personal signing
+        run: |
+          xcodebuild -project Resonance.xcodeproj -scheme Resonance -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          app=build/Build/Products/Release-iphoneos/Resonance.app
+          test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist")" = iPhoneOS
+          lipo -verify_arch arm64 "$app/Resonance"
+          test -s "$app/core.js"
+          mkdir Payload
+          cp -R "$app" Payload/
+          zip -qry Resonance.ipa Payload
+          unzip -t Resonance.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Resonance-iPhone-personal-signing
+          path: Resonance.ipa
+          if-no-files-found: error
+

@@ -4,6 +4,14 @@ A personal iPhone audio pacer with optional Polar H10 beat recording and guided 
 
 ## Run
 
+### Install from Windows with a free Apple Account
+
+Download the artifact from the latest successful [Package iPhone app run](https://github.com/dunkymole/resonance/actions/workflows/device.yml) while signed in to GitHub. Extract the ZIP to get `Resonance.ipa`. This is an unsigned arm64 iPhone build. The GitHub runner supplies the Mac and Xcode build tools.
+
+Follow [AltStore Classic's Windows installation guide](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows) to set up AltServer on your PC and AltStore Classic on your phone. Transfer the IPA to Files on the phone, open My Apps in AltStore Classic, tap + and select the IPA. Personal signing uses your Apple Account on your devices. With a free account, refresh the app through AltServer within seven days. Compatibility with the specific iOS 27.2.1 phone and H10 requires an on-device test.
+
+### Build from source
+
 On a Mac with Xcode and Homebrew:
 
 ```sh
