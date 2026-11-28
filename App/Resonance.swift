@@ -66,6 +66,13 @@ struct PracticeView: View {
                         Toggle("Haptic cues while unlocked",isOn:$haptics)
                     }
                     Section("Calibration") {
+                        DisclosureGroup("What is resonance breathing?") {
+                            Text("Your heart usually speeds up a little as you breathe in and slows as you breathe out. At a particular slow pace, that rhythm can line up with the reflex that keeps blood pressure steady. The rise and fall in heart rate becomes more pronounced. This is called resonance.")
+                            Text("For many people that pace is near six breaths a minute. Five seconds in and five seconds out is one example. Calibration helps you find a pace that feels comfortable and produces a repeatable response on your chest strap.")
+                            Text("Why practise? Slow breathing may help you feel calmer. Across studies of breathing exercises, people reported modest reductions in stress on average. The clearest immediate effect of resonance breathing is a stronger heart-rate rhythm during practice. How relaxed you feel can vary from day to day.")
+                            Link("How resonance works", destination: URL(string: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7578229/")!)
+                            Link("Research on breathing and stress", destination: URL(string: "https://pubmed.ncbi.nlm.nih.gov/36624160/")!)
+                        }
                         Text("Estimate a comfortable training pace. The strap measures heartbeats. Actual breathing is unmeasured.")
                         Text("21 minutes · settle, breathe normally, then try five rates. Rate comfort during each rest or after the session.")
                         Button("Start calibration") {start(true)}
