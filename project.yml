@@ -17,4 +17,21 @@ targets:
         SWIFT_VERSION: "5.0"
         INFOPLIST_FILE: App/Info.plist
         TARGETED_DEVICE_FAMILY: 1
+  NativeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [NativeTests]
+    dependencies:
+      - target: Resonance
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.dunkymole.Resonance.Tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Resonance:
+    build:
+      targets:
+        Resonance: all
+    test:
+      targets: [NativeTests]
 

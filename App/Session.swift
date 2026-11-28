@@ -1,6 +1,7 @@
 import SwiftUI
 import AVFoundation
 import UIKit
+import MediaPlayer
 
 typealias Row = [String: Any]
 
@@ -9,7 +10,8 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var signal = "H10 disconnected"
     @Published var title = "Ready"
     @Published var phase = ""
-    @Published var active = false, paused = false
+    @Published var active = false
+    @Published var paused = false
     @Published var files: [URL] = []
     @Published var ratings: [String:Int] = [:]
     @Published var results = ""
@@ -30,6 +32,23 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         refresh()
         strap.status = { [weak self] in self?.signal = $0 }
         strap.receive = { [weak self] in self?.receive($0) }
+        let commands = MPRemoteCommandCenter.shared()
+        commands.pauseCommand.addTarget { [weak self] _ in
+            DispatchQueue.main.async { if let self, self.active && !self.paused { self.pauseResume() } }
+            return .success
+        }
+        commands.playCommand.addTarget { [weak self] _ in
+            DispatchQueue.main.async { if let self, self.active && self.paused { self.pauseResume() } }
+            return .success
+        }
+        commands.togglePlayPauseCommand.addTarget { [weak self] _ in
+            DispatchQueue.main.async { self?.pauseResume() }
+            return .success
+        }
+        commands.nextTrackCommand.addTarget { [weak self] _ in
+            DispatchQueue.main.async { if let self, self.rateKey != nil { self.advance("skipped") } }
+            return .success
+        }
         NotificationCenter.default.addObserver(self, selector: #selector(audioInterrupted(_:)), name: AVAudioSession.interruptionNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(routeChanged(_:)), name: AVAudioSession.routeChangeNotification, object: nil)
     }
@@ -43,7 +62,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         let bytes = Array(data)
         var row = core.call("parseHR", [bytes])?.toDictionary() as? Row ?? ["rr":[Int](),"parseError":true]
         let count = (row["rr"] as? [NSNumber])?.count ?? 0
-        signal = row["parseError"] != nil ? "Malformed H10 packet" : (row["contact"] as? Bool == false ? "Poor strap contact" : "H10 � \(count) RR in last packet")
+        signal = row["parseError"] != nil ? "Malformed H10 packet" : (row["contact"] as? Bool == false ? "Poor strap contact" : "H10 · \(count) RR in last packet")
         guard active, !paused, let player else { return }
         row["t"] = player.currentTime
         row["arrivalUptime"] = lastPacket
@@ -77,8 +96,10 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
             player=try AVAudioPlayer(data:wave(pcm, seconds:current["seconds"] as? Int ?? 120))
             player?.delegate=self
             guard player?.play()==true else {throw CocoaError(.fileReadUnknown)}
-            title=rateKey.map {"Trial � \($0) breaths/min"} ?? name
-            let announcement = pattern == nil ? "\(name). Breathe normally." : "\(title). Follow the rising and falling tones."
+            title=rateKey.map {"Trial · \($0) breaths/min"} ?? name
+            MPRemoteCommandCenter.shared().nextTrackCommand.isEnabled = rateKey != nil
+            updateNowPlaying()
+            let announcement = pattern == nil ? "\(name). Breathe normally." : "\(title). Breathe in as the tone rises, and out as it falls."
             speech.speak(AVSpeechUtterance(string:announcement))
             tick()
             timer?.invalidate()
@@ -86,7 +107,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         } catch {self.error=error.localizedDescription; finish()}
     }
     private func tick() {
-        if signal.contains("RR in last packet"), ProcessInfo.processInfo.systemUptime-lastPacket>3 { signal="H10 � waiting for fresh RR data" }
+        if signal.contains("RR in last packet"), ProcessInfo.processInfo.systemUptime-lastPacket>3 { signal="H10 · waiting for fresh RR data" }
         guard !paused, let player else {return}
         let next = (current["pattern"] as? [Double]).flatMap { core.call("phaseAt",[$0,player.currentTime])?.toString() } ?? "Breathe normally"
         if haptics, phase != next, UIApplication.shared.applicationState == .active { UIImpactFeedbackGenerator(style:.soft).impactOccurred() }
@@ -99,6 +120,17 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
             guard player.play() else {error="Could not resume audio";return}
             paused=false
         } else {player.pause(); speech.stopSpeaking(at:.immediate); paused=true; interrupted=true}
+        updateNowPlaying()
+    }
+    private func updateNowPlaying() {
+        guard let player else {return}
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = [
+            MPMediaItemPropertyTitle: title,
+            MPMediaItemPropertyArtist: "Resonance",
+            MPMediaItemPropertyPlaybackDuration: player.duration,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: player.currentTime,
+            MPNowPlayingInfoPropertyPlaybackRate: paused ? 0.0 : 1.0
+        ]
     }
     @objc private func audioInterrupted(_ n: Notification) {
         if (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt)==AVAudioSession.InterruptionType.began.rawValue, active, !paused { pauseResume() }
@@ -127,13 +159,17 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
     private func finish() {
         player?.stop(); player=nil; timer?.invalidate(); timer=nil
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)
         active=false; paused=false; phase=""; title="Session ended"
         save(); refresh()
     }
     func save() {
         guard !logs.isEmpty else {return}
-        let record: Row=["schema":1,"id":id.uuidString,"started":ISO8601DateFormatter().string(from:started),"source":"Polar H10 Bluetooth notifications when available","rrUnit":"1/1024 s","respiration":"commanded only","stages":logs,"ratings":ratings,"notes":notes]
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier:"en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        let record: Row=["schema":1,"id":id.uuidString,"started":ISO8601DateFormatter().string(from:started),"localDay":formatter.string(from:started),"source":"Polar H10 Bluetooth notifications when available","rrUnit":"1/1024 s","respiration":"commanded only","stages":logs,"ratings":ratings,"notes":notes]
         do {
             let data=try JSONSerialization.data(withJSONObject:record,options:[.prettyPrinted,.sortedKeys])
             let url=folder.appendingPathComponent("session-\(Int(started.timeIntervalSince1970))-\(id).json")

@@ -31,7 +31,7 @@ final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         guard central.state == .poweredOn else { status("Bluetooth unavailable (\(central.state.rawValue))"); return }
         if scanning && device == nil {
-            status("Looking for a worn Polar H10.")
+            status("Looking for a worn Polar H10…")
             central.scanForPeripherals(withServices: [service])
         }
     }
@@ -42,7 +42,7 @@ final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         central.stopScan()
         device = peripheral
         peripheral.delegate = self
-        status("Connecting to \(name).")
+        status("Connecting to \(name)…")
         central.connect(peripheral)
     }
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
@@ -66,7 +66,7 @@ final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         peripheral.setNotifyValue(true, for: c)
     }
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
-        status(characteristic.isNotifying ? "H10 connected � waiting for beats" : "Could not subscribe to H10")
+        status(characteristic.isNotifying ? "H10 connected · waiting for beats" : "Could not subscribe to H10")
     }
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         if error == nil, characteristic.uuid == measurement, let data = characteristic.value { receive(data) }

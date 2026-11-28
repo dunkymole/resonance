@@ -113,7 +113,7 @@ function compare(history) {
     for(const s of trials) {
       const a=s.analysis || {}, comfort=session.ratings[String(s.rate)] || 0;
       const detail=a.eligible ? a.amplitude.toFixed(1)+' bpm swing, '+Math.round(a.concentration*100)+'% near target' : 'insufficient signal or incomplete trial';
-      lines.push(date+' � '+s.rate+'/min � '+detail+' � '+Math.round((a.coverage||0)*100)+'% coverage � comfort '+(comfort?comfort+'/5':'unrated'));
+      lines.push(date+' · '+s.rate+'/min · '+detail+' · '+Math.round((a.coverage||0)*100)+'% coverage · comfort '+(comfort?comfort+'/5':'unrated'));
       if(a.eligible && comfort>=3) candidates.push(s);
     }
     candidates.sort((x,y)=>y.analysis.amplitude-x.analysis.amplitude);

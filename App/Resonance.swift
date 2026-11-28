@@ -47,7 +47,7 @@ struct PracticeView: View {
                     }
                     Section("Calibration") {
                         Text("Estimate a comfortable training pace. The strap measures heartbeats. Actual breathing is unmeasured.")
-                        Text("21 minutes � settle, breathe normally, then try five rates. Rate comfort during each rest or after the session.")
+                        Text("21 minutes · settle, breathe normally, then try five rates. Rate comfort during each rest or after the session.")
                         Button("Start calibration") {start(true)}
                     }
                 }
@@ -56,7 +56,7 @@ struct PracticeView: View {
                         ForEach(session.previousRates,id:\.self) {key in
                             Picker("\(key) breaths/min",selection:Binding(get:{session.ratings[key] ?? 0},set:{session.ratings[key]=$0; session.save()})) {
                                 Text("Unrated").tag(0)
-                                ForEach(1...5,id:\.self) {Text("\($0)"+($0==1 ? " � uncomfortable" : $0==5 ? " � easy" : "")).tag($0)}
+                                ForEach(1...5,id:\.self) {Text("\($0)"+($0==1 ? " · uncomfortable" : $0==5 ? " · easy" : "")).tag($0)}
                             }
                         }
                     }
@@ -100,7 +100,7 @@ struct PracticeView: View {
         session.start(calibration:calibration,pattern:[inhale,holdIn,exhale,holdOut],minutes:minutes)
     }
     private func duration(_ name:String,_ value:Binding<Double>,_ range:ClosedRange<Double>) -> some View {
-        Stepper("\(name) � \(value.wrappedValue,specifier:"%.1f") s",value:value,in:range,step:0.1)
+        Stepper("\(name) · \(value.wrappedValue,specifier:"%.1f") s",value:value,in:range,step:0.1)
     }
 }
 
