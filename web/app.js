@@ -2,6 +2,12 @@
 const el = id => document.getElementById(id);
 const fields = ['inhale','holdIn','exhale','holdOut','minutes'];
 const player = new Audio();
+// Coordinate browser tabs so an older preview cannot sound underneath a new one.
+const audioFocus = 'BroadcastChannel' in window ? new BroadcastChannel('resonance-audio-focus') : null;
+if(audioFocus)audioFocus.onmessage=()=>{
+  if(!run || player.paused)return;
+  if(run.preview)finish('stopped');else{player.pause();message('Paused because Resonance started playing in another tab.');}
+};
 let mode='Practice', run=null, last=null, stageIndex=0, confirmed=null, repeatRates=[];
 let audioURL=null, sensor=null, reading=null, signalAt=0, speakPhase='', saved=[];
 const database = new Promise((resolve,reject)=>{
@@ -50,6 +56,7 @@ function modeView(next){
 }
 function controls(){
   el('audition').disabled=!!run;
+  el('solo').disabled=!!run && !run.preview;
   for(const id of ['tone','bed','level'])el(id).disabled=!!run&&!run.preview;
   for(const id of ['practice','calibration','start','repeat','savePace'])el(id).disabled=!!run;
   el('start').hidden=!!run;el('pause').hidden=el('stop').hidden=!run;
@@ -65,7 +72,7 @@ function wave(stages){
   tag(0,'RIFF');h.setUint32(4,36+samples*2,true);tag(8,'WAVEfmt ');h.setUint32(16,16,true);
   h.setUint16(20,1,true);h.setUint16(22,1,true);h.setUint32(24,audioHz,true);h.setUint32(28,audioHz*2,true);
   h.setUint16(32,2,true);h.setUint16(34,16,true);tag(36,'data');h.setUint32(40,samples*2,true);
-  const bed=ambience(el('bed').value),level=Number(el('level').value);
+  const bed=ambience(run.sound.background),level=run.sound.level;
   let pos=0;
   for(const stage of stages){
     const pcm=stage.pattern?cycle(stage.pattern,el('tone').value):[0];
@@ -107,7 +114,7 @@ function finish(outcome){
   if(record.preview)last=saved[0]||null;
   controls();ratings();if(!record.preview)storeRecord(record);message(record.preview?'Preview ended.':'Session ended.');
 }
-function start(rates,preview=false){
+function start(rates,preview=false,solo=false){
   if(run || ((preview||mode==='Practice')&&!el('settings').reportValidity()))return;
   const nums=fields.map(id=>Number(el(id).value)), now=new Date();
   const stages=preview?[{name:'Preview',pattern:nums.slice(0,4),seconds:nums.slice(0,4).reduce((a,b)=>a+b,0)}]:mode==='Calibration'?plan(rates):[{name:'Practice',pattern:nums.slice(0,4),seconds:nums[4]*60}];
@@ -115,7 +122,7 @@ function start(rates,preview=false){
   for(const s of stages){s.offset=offset;offset+=s.seconds;s.rawPackets=[];s.interrupted=false;s.outcome='pending';}
   const day=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
   run={schema:1,id:crypto.randomUUID(),mode,started:now.toISOString(),localDay:day,rrUnit:'1/1024 s',respiration:'commanded only',source:'Web Bluetooth H10 when available',notes:el('notes').value,ratings:{},stages};
-  run.preview=preview;run.sound={tone:el('tone').value,background:el('bed').value,level:Number(el('level').value)};
+  run.preview=preview;run.solo=solo;run.sound={tone:el('tone').value,background:solo?'off':el('bed').value,level:solo?0:Number(el('level').value)};
   last=run;stageIndex=0;speakPhase='';message('');el('report').textContent='';el('repeat').hidden=el('savePace').hidden=true;
   audioURL=URL.createObjectURL(wave(stages));player.src=audioURL;
   enter();player.play().catch(e=>{if(run)message('Audio could not start. Tap Resume. '+e.message);});controls();tick();
@@ -175,17 +182,18 @@ async function connect(){
 el('start').onclick=()=>start();el('practice').onclick=()=>modeView('Practice');el('calibration').onclick=()=>modeView('Calibration');
 el('connect').onclick=connect;
 el('audition').onclick=()=>start(undefined,true);
+el('solo').onclick=()=>{if(run && run.preview)finish('stopped');start(undefined,true,true);};
 for(const id of ['tone','bed','level']){
   try{const value=localStorage.getItem('resonance.'+id);if(value!==null)el(id).value=value;}catch{}
   el(id).onchange=()=>{
     try{localStorage.setItem('resonance.'+id,el(id).value);}catch{}
-    if(run && run.preview){finish('stopped');start(undefined,true);}
+    if(run && run.preview){const solo=run.solo && id==='tone';finish('stopped');start(undefined,true,solo);}
   };
 }
 if(!navigator.bluetooth){el('connect').disabled=true;el('signal').textContent='Bluetooth unavailable here. Use Chrome on Windows, Android or Mac, or the native iPhone app.';}
 el('stop').onclick=()=>finish('stopped');player.onended=()=>finish('completed');
 player.onpause=()=>{if(run&&!player.ended){run.stages[stageIndex].interrupted=true;controls();if('speechSynthesis'in window)speechSynthesis.cancel();}};
-player.onplay=controls;
+player.onplay=()=>{controls();if(audioFocus)audioFocus.postMessage('playing');};
 el('pause').onclick=()=>{if(player.paused)player.play().catch(e=>message(e.message));else player.pause();};
 el('skip').onclick=()=>{
   sync();if(!run.stages[stageIndex].rate)return;

@@ -54,6 +54,7 @@ struct PracticeView: View {
                         }
                         Slider(value:$backgroundLevel,in:0...1) {Text("Background volume")}
                         Button("Preview one breath") {start(false,preview:true)}
+                        Button("Preview tone only") {start(false,preview:true,solo:true)}
                     }
                     Section("Daily pattern") {
                         duration("Inhale", $inhale, 0.5...15)
@@ -117,10 +118,10 @@ struct PracticeView: View {
             }.navigationTitle("Resonance")
         }
     }
-    private func start(_ calibration: Bool, rates: [Double]? = nil, preview: Bool = false) {
+    private func start(_ calibration: Bool, rates: [Double]? = nil, preview: Bool = false, solo: Bool = false) {
         comparison=""; suggested=nil; retest=[]
         session.haptics=haptics; session.notes=notes
-        session.tone=tone;session.background=background;session.backgroundLevel=backgroundLevel
+        session.tone=tone;session.background=solo ? "off" : background;session.backgroundLevel=solo ? 0 : backgroundLevel
         session.start(calibration:calibration,pattern:[inhale,holdIn,exhale,holdOut],minutes:minutes,rates:rates,preview:preview)
     }
     private func duration(_ name:String,_ value:Binding<Double>,_ range:ClosedRange<Double>) -> some View {

@@ -20,32 +20,62 @@ function breathPosition(pattern, seconds) {
 }
 function phaseAt(pattern,seconds){return breathPosition(pattern,seconds).name;}
 const audioHz=12000;
-// Original synthesized instruments, signed 16-bit PCM. Gentle overlapping notes
-// outline an open fifth. The second note reverses direction on exhalation.
+// Each renderer owns its pitches, excitation and envelope. The common layer
+// only clocks phases and fades boundaries; it produces no audible carrier.
+function keysVoice(p) {
+  const notes=p.name==='Inhale'?[164.81,220,277.18]:p.name==='Exhale'?[277.18,220,164.81]:[207.65];
+  const spacing=Math.min(.32,p.seconds*.18);
+  return t=>{
+    let sum=0;
+    notes.forEach((f,k)=>{
+      const age=t-k*spacing;
+      if(age<=0)return;
+      const a=2*Math.PI*f*age;
+      const body=.72*Math.sin(a)+.26*Math.sin(2.002*a)*Math.exp(-2.8*age)+.10*Math.sin(3.01*a)*Math.exp(-4*age);
+      sum+=body*(1-Math.exp(-age/.026))*Math.exp(-age/.53);
+    });
+    return 5200*sum;
+  };
+}
+function fluteVoice(p) {
+  const up=p.name==='Inhale', hold=p.name.startsWith('Hold');
+  let angle=0,noise=0,seed=7549;
+  return t=>{
+    const x=t/p.seconds, sweep=x*x*(3-2*x);
+    const f=hold?392:(up?349.23:440)*Math.pow(440/349.23,up?sweep:-sweep);
+    angle+=2*Math.PI*f*(1+.0025*Math.sin(2*Math.PI*4.6*t))/audioHz;
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    noise=.62*noise+.38*(seed/2147483648-1);
+    const air=.12*noise, bore=Math.sin(angle+.18*Math.sin(2*angle));
+    const breath=Math.sin(Math.PI*x)**.65;
+    return 3400*breath*(bore+air);
+  };
+}
+function bellVoice(p) {
+  const notes=p.name==='Inhale'?[392,523.25]:p.name==='Exhale'?[523.25,392]:[466.16];
+  return t=>{
+    let sum=0;
+    notes.forEach((f,k)=>{
+      const age=t-k*Math.min(1.18,p.seconds*.38);
+      if(age<=0)return;
+      const a=2*Math.PI*f*age;
+      const resonance=.50*Math.sin(a)*Math.exp(-age/1.35)+.44*Math.sin(2.41*a)*Math.exp(-age/.61)+.16*Math.sin(3.74*a)*Math.exp(-age/.25);
+      sum+=resonance*(1-Math.exp(-age/.022));
+    });
+    return 4800*sum;
+  };
+}
 function cycle(pattern,voice='keys') {
-  const bytes = [];
-  for (const p of phases(pattern)) {
-    const count = Math.round(p.seconds*audioHz);
-    const notes=p.name==='Inhale'?[196,293.665]:p.name==='Exhale'?[293.665,196]:[246.94];
-    for (let i=0;i<count;i++) {
-      const t=i/audioHz;
-      let sample=0;
-      for(let n=0;n<notes.length;n++){
-        const age=t-n*Math.min(.75,p.seconds*.26);
-        if(age<0)continue;
-        const f=notes[n],a=2*Math.PI*f*age;
-        const attack=1-Math.exp(-age/(voice==='flute'?.16:.06));
-        const tail=Math.exp(-age/(voice==='bells'?1.45:2.1));
-        const tone=voice==='bells'?Math.sin(a)+.29*Math.exp(-age*2)*Math.sin(a*2.72):
-          voice==='flute'?Math.sin(a+.05*Math.sin(25*age))+.10*Math.sin(2*a):
-          Math.sin(a)+.21*Math.exp(-age)*Math.sin(2*a)+.07*Math.sin(3*a);
-        sample+=tone*attack*tail*(n===0?.76:1);
-      }
-      const release=Math.min(1,(count-1-i)/(audioHz*Math.min(.25,p.seconds/3)));
-      bytes.push(Math.round(4800*sample*release));
-    }
+  const instruments={keys:keysVoice,flute:fluteVoice,bells:bellVoice};
+  const instrument=instruments[voice];
+  if(!instrument)throw Error('Unknown guidance instrument');
+  const samples=[];
+  for(const p of phases(pattern)){
+    const count=Math.round(p.seconds*audioHz), render=instrument(p);
+    const release=audioHz*Math.min(.16,p.seconds/3);
+    for(let i=0;i<count;i++)samples.push(Math.round(render(i/audioHz)*Math.min(1,(count-1-i)/release)));
   }
-  return bytes;
+  return samples;
 }
 // Seeded procedural ambience has no recording or sample-pack dependencies.
 function ambience(kind){

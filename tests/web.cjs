@@ -19,6 +19,14 @@ async function main(){
       page.on('pageerror',e=>errors.push(e.message));
       await page.goto('http://127.0.0.1:'+server.address().port+'/');
       await page.selectOption('#bed','rain');await page.selectOption('#tone','bells');
+      await page.click('#solo');await page.waitForFunction(()=>!player.paused && run.solo);
+      const exactSolo=await page.evaluate(async()=>{
+        const body=new DataView(await (await fetch(player.src)).arrayBuffer());
+        const expected=cycle(run.stages[0].pattern,'bells');
+        return expected.every((s,i)=>body.getInt16(44+2*i,true)===s);
+      });
+      assert.equal(exactSolo,true,'solo WAV must contain only the selected instrument');
+      await page.click('#stop');
       await page.click('#audition');await page.waitForFunction(()=>!player.paused && player.currentTime>0);
       assert.equal(await page.locator('#timeline').isVisible(),true);
       await page.selectOption('#tone','flute');await page.waitForFunction(()=>run.preview && !player.paused && run.sound.tone==='flute');

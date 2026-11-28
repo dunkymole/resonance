@@ -1,7 +1,7 @@
 const prefix = 'resonance-web-' + self.registration.scope;
-const cacheName = prefix + '-v2';
+const cacheName = prefix + '-v3';
 const assets = ['./','./index.html','./App/core.js','./web/app.js','./web/style.css','./web/icon192.png','./web/icon512.png','./web/app.webmanifest'];
-self.addEventListener('install', event => event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets))));
+self.addEventListener('install', event => event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets)).then(()=>self.skipWaiting())));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(names =>
   Promise.all(names.filter(n => n.startsWith(prefix) && n !== cacheName).map(n => caches.delete(n))))));
 self.addEventListener('fetch', event => {

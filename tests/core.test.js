@@ -14,6 +14,12 @@ for(const kind of ['stream','rain','forest']){
  assert(bed.some(n=>Math.abs(n)>500));assert(bed.every(n=>Math.abs(n)<16000));
 }
 const pos=breathPosition([2,1,3,0],2.5);
+const solos=['keys','flute','bells'].map(v=>cycle([3,0,3,0],v));
+for(let i=0;i<solos.length;i++)for(let j=0;j<i;j++){
+ let dot=0,a=0,b=0;
+ for(let k=0;k<solos[i].length;k++){dot+=solos[i][k]*solos[j][k];a+=solos[i][k]**2;b+=solos[j][k]**2;}
+ assert(Math.abs(dot/Math.sqrt(a*b))<.15,'solo instruments should have distinct waveforms');
+}
 assert.equal(pos.name,'Hold in');assert.equal(pos.next,'Exhale');assert.equal(pos.left,.5);
 assert.equal(pos.cycleProgress,2.5/6);assert.equal(pos.phaseProgress,.5);
 assert.strictEqual(phaseAt([2,0,3,0],2),'Exhale');
