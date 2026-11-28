@@ -23,7 +23,6 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var results = ""
     @Published var error = ""
     var haptics = false
-    var notes = ""
     private var player: AVAudioPlayer?
     private var timer: Timer?
     private var stages: [Row] = [], logs: [Row] = [], packets: [Row] = []
@@ -187,7 +186,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier:"en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
-        let record: Row=["schema":1,"id":id.uuidString,"started":ISO8601DateFormatter().string(from:started),"localDay":formatter.string(from:started),"source":"Polar H10 Bluetooth notifications when available","rrUnit":"1/1024 s","respiration":"commanded only","stages":logs,"ratings":ratings,"notes":notes]
+        let record: Row=["schema":1,"id":id.uuidString,"started":ISO8601DateFormatter().string(from:started),"localDay":formatter.string(from:started),"source":"Polar H10 Bluetooth notifications when available","rrUnit":"1/1024 s","respiration":"commanded only","stages":logs,"ratings":ratings]
         do {
             let data=try JSONSerialization.data(withJSONObject:record,options:[.prettyPrinted,.sortedKeys])
             let url=folder.appendingPathComponent("session-\(Int(started.timeIntervalSince1970))-\(id).json")

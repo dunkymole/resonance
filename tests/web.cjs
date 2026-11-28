@@ -65,6 +65,7 @@ async function main(){
       await page.click('#stop');
       const downloading=page.waitForEvent('download');await page.getByText('Export JSON',{exact:true}).click();
       const data=JSON.parse(fs.readFileSync(await (await downloading).path(),'utf8'));
+      assert.equal('notes' in data,false);
       assert.deepEqual(data.stages[0].rawPackets[0].rr,[1024,896]);assert.equal(data.stages[0].interrupted,true);
       assert.equal(data.sound.tone,'bells');assert.equal(data.sound.background,'rain');
       await page.click('#calibration');await page.click('#start');

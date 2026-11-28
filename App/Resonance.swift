@@ -16,7 +16,6 @@ struct PracticeView: View {
     @AppStorage("tone") private var tone = "bells"
     @AppStorage("background") private var background = "stream"
     @AppStorage("backgroundLevel") private var backgroundLevel = 0.35
-    @State private var notes = ""
     @State private var comparison = ""
     @State private var suggested: Double?
     @State private var retest: [Double] = []
@@ -87,10 +86,6 @@ struct PracticeView: View {
                         }
                     }
                 }
-                Section("Session notes") {
-                    TextField("Posture, caffeine, exercise, medication, how you felt",text:$notes,axis:.vertical)
-                        .onChange(of: notes) { _, value in session.notes=value; session.save() }
-                }
                 if !session.active {
                     Section("Results") {
                         Button("Compare saved calibrations") {
@@ -126,7 +121,7 @@ struct PracticeView: View {
     }
     private func start(_ calibration: Bool, rates: [Double]? = nil, preview: Bool = false) {
         comparison=""; suggested=nil; retest=[]
-        session.haptics=haptics; session.notes=notes
+        session.haptics=haptics
         session.tone=tone;session.background=background;session.backgroundLevel=backgroundLevel
         session.start(calibration:calibration,pattern:[inhale,holdIn,exhale,holdOut],minutes:minutes,rates:rates,preview:preview)
     }

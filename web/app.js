@@ -152,7 +152,7 @@ function start(rates,preview=false){
   let offset=0;
   for(const s of stages){s.offset=offset;offset+=s.seconds;s.rawPackets=[];s.interrupted=false;s.outcome='pending';}
   const day=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
-  run={schema:1,id:crypto.randomUUID(),mode,started:now.toISOString(),localDay:day,rrUnit:'1/1024 s',respiration:'commanded only',source:'Web Bluetooth H10 when available',notes:el('notes').value,ratings:{},stages};
+  run={schema:1,id:crypto.randomUUID(),mode,started:now.toISOString(),localDay:day,rrUnit:'1/1024 s',respiration:'commanded only',source:'Web Bluetooth H10 when available',ratings:{},stages};
   run.preview=preview;run.sound={tone:el('tone').value,background:el('bed').value,level:Number(el('level').value)};
   last=run;stageIndex=0;speakPhase='';message('');el('report').textContent='';el('repeat').hidden=el('savePace').hidden=true;
   audioURL=URL.createObjectURL(wave(stages));player.src=audioURL;
@@ -251,7 +251,6 @@ el('skip').onclick=()=>{
   if(stageIndex+1===run.stages.length){finish('skipped');return;}
   closeStage('skipped');stageIndex++;player.currentTime=run.stages[stageIndex].offset;enter();storeRecord(run);
 };
-el('notes').onchange=()=>{if(last&&!last.preview){last.notes=el('notes').value;storeRecord(last);}};
 el('review').onclick=()=>{try{const result=compare(selectedCalibrations());el('report').textContent=result.text;
   confirmed=result.rate;repeatRates=result.retest;el('savePace').hidden=!confirmed;el('repeat').hidden=!repeatRates.length;}catch(e){message(e.message);}};
 el('savePace').onclick=()=>{for(const id of ['inhale','exhale'])el(id).value=(30/confirmed).toFixed(1);

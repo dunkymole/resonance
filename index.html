@@ -17,7 +17,7 @@
 <section><h2>Polar H10</h2><p id="signal">Disconnected</p><button id="connect">Connect strap</button> <button id="chooseStrap" hidden>Choose another strap</button></section>
 <section><h2>Session settings</h2><form id="settings"><fieldset><label>Inhale · seconds<input id="inhale" type="number" min=".5" max="15" step=".1" value="4" required></label><label>Exhale · seconds<input id="exhale" type="number" min=".5" max="15" step=".1" value="6" required></label><label>Hold after inhale<input id="holdIn" type="number" min="0" max="10" step=".1" value="0" required></label><label>Hold after exhale<input id="holdOut" type="number" min="0" max="10" step=".1" value="0" required></label><label>Practice · minutes<input id="minutes" type="number" min="1" max="30" step="1" value="5" required></label></fieldset></form>
 <label><input type="checkbox" id="visual" checked> Visual guidance</label> <label><input type="checkbox" id="buzz"> Haptic cues</label></section></div>
-<section class="details"><h2>Session notes</h2><textarea id="notes" rows="2" placeholder="Posture, caffeine, exercise, medication, how you felt"></textarea>
+<section class="details feedback">
 <div id="ratings"></div><p id="message" role="status"></p></section>
 <section class="details"><h2>Calibration pair</h2>
 <p>After recording, choose a calibration from each of two different days. Select Empty to clear a slot. Your recordings stay in History.</p>
