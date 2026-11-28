@@ -31,7 +31,7 @@ Calibration starts with one minute settling and two minutes breathing normally. 
 
 SwiftUI, AVAudioPlayer with an AVAudioSession playback category, Core Bluetooth central mode, and a bundled JavaScriptCore module shared with the development tests. Audio is pre-rendered per stage; screen refresh timers only drive the optional visual and haptic cues. Polar documents RR support on H10. Its SDK would also provide ECG and acceleration; this prototype needs only standard Heart Rate Service notifications (180D/2A37). The phone connects natively.
 
-- [Polar SDK and supported platforms](https://github.com/polarofficial/polar-ble-sdk)
+- [Polar SDK 9.0.0, checked 28 November 2026](https://github.com/polarofficial/polar-ble-sdk/releases/tag/9.0.0)
 - [Polar H10 feature matrix](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/products/PolarH10.md)
 - [Bluetooth Heart Rate Service](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/HRS_v1.0/out/en/index-en.html)
 - [Apple playback category](https://developer.apple.com/documentation/avfaudio/avaudiosession/category-swift.struct/playback)
@@ -50,7 +50,7 @@ Amplitude is peak-to-peak bpm from a floating-mean sinusoidal fit at the command
 
 ## Verification
 
-Node tests use explicitly synthetic development fixtures. The app has no simulated sensor mode. CI builds the unsigned iOS Simulator target. Physical acceptance requires a real device: listen through a locked session, pause/resume and unplug headphones, verify RR while locked, disconnect and reconnect the strap, skip a trial, rate comfort, export JSON, and compare packet counts and timestamps with an independent recording. Hardware verification is outstanding.
+Node tests use explicitly synthetic development fixtures. The app has no simulated sensor mode. CI runs a hosted iPhone Simulator test that starts practice, feeds a labelled test fixture into the recording callback, pauses and resumes, stops, and inspects the actual saved JSON. Physical acceptance requires a real device: listen through a locked session, pause/resume and unplug headphones, verify RR while locked, disconnect and reconnect the strap, skip a trial, rate comfort, export JSON, and compare packet counts and timestamps with an independent recording. Hardware verification is outstanding.
 
 MIT licensed. Contributions should include reproducible steps and synthetic or anonymised test data.
 
