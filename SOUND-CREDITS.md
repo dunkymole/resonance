@@ -8,7 +8,7 @@ Resonance bundles mono 12 kHz excerpts. Each recording retains its original lice
 
 [oceanwavescrushing.wav](https://freesound.org/people/Luftrum/sounds/48412/) by Luftrum. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-Used for Shore wash (guidance) and Ocean waves (background). Porrumentzio edited the waves for Blanket. Resonance trims, level-adjusts and crossfades the background loop. Shore wash follows the surge and retreat at their original speed over a soft synthesized tone, higher on inhale and lower on exhale.
+Used for Shore wash (guidance) and Ocean waves (background). Porrumentzio edited the waves for Blanket. Resonance trims, level-adjusts and crossfades the background loop. Shore wash follows the surge and retreat at their original speed over two gently blended, low-register synthesized chords.
 
 Source edition: [Blanket Web](https://github.com/mkalmousli/blanket-web), [Blanket recording credits](https://github.com/rafaelmardojai/blanket/blob/master/SOUNDS_LICENSING.md).
 

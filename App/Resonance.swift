@@ -219,7 +219,7 @@ struct PracticeView: View {
     }
     private var guidanceDescription: String {
         switch tone {
-        case "shorewash": return "Follow the soft tone beneath the wave. Higher for inhale, lower for exhale."
+        case "shorewash": return "Breathe in with the brighter chord and out with the deeper chord."
         case "rainstick": return "Breathe in as the rainstick grows brighter. Breathe out as it grows softer and lower."
         default: return "Breathe in with the rising tone and out with the falling tone. Holds have a steady tone."
         }

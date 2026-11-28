@@ -139,11 +139,12 @@ function guidanceRecording(voice){
 function guidanceRecordings(voice){
   return [guidanceRecording(voice)];
 }
-// A warm fundamental with a little octave colour. No detuning or attack transient.
-function shorePad(pitch,age){
-  const angle=age*(2*Math.PI*pitch/audioHz);
-  return 620*(Math.sin(angle)+.12*Math.sin(2*angle));
-}
+// Fmaj9 opens the inhale; the lower Cadd9 voicing settles the exhale.
+// Each row is [nominal Hz, inhale level, exhale level]. C4 and E4 stay shared.
+const shoreVoicing=[
+  [130.813,0,340],[174.614,340,0],[195.998,0,240],[220,240,0],
+  [261.626,190,190],[293.665,0,235],[329.628,125,125],[391.995,235,0]
+];
 function shoreWash(sample,parts){
   // Play up to the crest on inhale and continue through it on exhale. Pick
   // the earlier breaker for long exhalations so the retreat fits on tape.
@@ -158,8 +159,8 @@ function shoreWash(sample,parts){
     const count=end-start,hold=phase.name.startsWith('Hold');
     const anchor=hold?24*audioHz:phase.name==='Inhale'?crest-count:crest;
     const source=Math.max(0,Math.min(anchor,sample.length-count-splice));
-    const pitch=hold?0:phase.name==='Inhale'?392:261.63;
-    return {start,count,source,pitch,level:hold?.65:1};
+    const chord=hold?0:phase.name==='Inhale'?1:2;
+    return {start,count,source,chord,level:hold?.65:1};
   });
   const output=new Array(end);
   for(const [index,clip] of clips.entries()){
@@ -169,20 +170,29 @@ function shoreWash(sample,parts){
     // Only crossfade when jumping to a different passage or changing level.
     const blend=tail===clip.source && previous.level===clip.level?0:
       Math.min(splice,Math.floor(clip.count/2),Math.floor(previous.count/2));
-    const fade=Math.min(Math.round(.42*audioHz),Math.floor(clip.count*.4),Math.floor(previous.count*.4));
+    const fade=Math.max(1,Math.min(Math.round(1.2*audioHz),Math.floor(clip.count*.4),Math.floor(previous.count*.4)));
     for(let i=0;i<clip.count;i++){
       let value=sample[clip.source+i]*clip.level;
       if(i<blend){
         const outgoing=sample[tail+i]*previous.level;
         value=outgoing+(value-outgoing)*smoothGain(i/blend);
       }
-      const inGain=smoothGain(i/Math.max(1,fade));
-      let pad=clip.pitch?shorePad(clip.pitch,i)*inGain:0;
-      if(previous.pitch && i<fade)pad+=shorePad(previous.pitch,previous.count+i)*(1-inGain);
-      output[clip.start+i]=Math.round(value+pad);
+      output[clip.start+i]=value;
+    }
+    // Each voice runs on the cycle clock. Fit a whole number of periods in
+    // the loop so sustained common tones cross the wrap at the same phase.
+    for(const voice of shoreVoicing){
+      const from=previous.chord?voice[previous.chord]:0,to=clip.chord?voice[clip.chord]:0;
+      if(!from && !to)continue;
+      const step=2*Math.PI*Math.round(voice[0]*end/audioHz)/end;
+      const length=to?clip.count:fade;
+      for(let i=0;i<length;i++){
+        const level=i>=fade?to:from+(to-from)*smoothGain(i/fade);
+        output[clip.start+i]+=level*Math.sin((clip.start+i)*step);
+      }
     }
   }
-  return output;
+  return output.map(Math.round);
 }
 function cycle(pattern,voice='bells'){
   const settings=instruments[voice];

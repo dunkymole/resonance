@@ -102,18 +102,26 @@ function pitchPower(pcm,onset,pitch){
 for(const duration of [.5,4]){
  const mix=cycle([duration,0,6,0],'shorewash');
  for(const [onset,high] of [[duration*.50,true],[duration*.78,true],[duration+1,false],[duration+4,false]]){
-   const lower=pitchPower(mix,onset,261.63),upper=pitchPower(mix,onset,392);
+   const lower=pitchPower(mix,onset,130.81),upper=pitchPower(mix,onset,174.61);
    assert(high?upper>4*lower:lower>4*upper,'sustained shore cue pitch at '+onset);
  }
 }
 // The incoming note swells gradually from quiet through the outgoing pitch.
-assert(pitchPower(shorePad,.01,392)*20<pitchPower(shorePad,.48,392));
-assert(pitchPower(shorePad,4.01,261.63)*20<pitchPower(shorePad,4.48,261.63));
+for(const [onset,pitch] of [[0,174.61],[4,130.81]]){
+ assert(pitchPower(shorePad,onset+.2,pitch)*15<pitchPower(shorePad,onset+1.25,pitch));
+ assert(pitchPower(shorePad,onset+.65,pitch)*1.4<pitchPower(shorePad,onset+1.25,pitch));
+}
+// The C4 shared by both voicings retains its level through the transition.
+for(const t of [.03,.45,.8,3,4.03,4.45,4.8,9.8]){
+ const ratio=pitchPower(shorePad,t,261.626)/pitchPower(shorePad,2,261.626);
+ assert(ratio>.7 && ratio<1.3,'common tone level across the seam');
+}
+assert(Math.abs(shorePad[0]-shorePad[shorePad.length-1])<140);
 // At the longest setting the exhale uses the earlier breaker to leave room
 // for a full 15-second retreat. Adding holds must never restart its wave.
 const longShore=cycle([15,10,15,10],'shorewash');
 const longPad=isolatedPad([15,10,15,10]);
-assert(longPad.slice(16*audioHz,24*audioHz).every(value=>value===0));
+assert(longPad.slice(17*audioHz,24*audioHz).every(value=>value===0));
 for(let i=audioHz;i<15*audioHz;i++){
  assert.equal(longShore[25*audioHz+i]-longPad[25*audioHz+i],ocean[Math.round(13.95*audioHz)+i]);
 }
