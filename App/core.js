@@ -32,7 +32,7 @@ function ambience(kind){
   return soundSamples.get(kind);
 }
 const instruments={
-  handpan:{base:220,notes:[196,246.94],spacing:.7,attack:.025,release:.5,gain:.86},
+  handpan:{base:220,notes:[146.83,174.61,220,293.66],onsets:[0,.19,.43,.65],weights:[1,.68,.84,.78],attack:.035,release:1.2,gain:.78},
   keys:{base:261.63,notes:[196,246.94,293.66],spacing:.35,attack:.018,release:.4,gain:.75},
   bells:{base:392,notes:[392,523.25],spacing:.9,attack:.045,release:.8,gain:.8}
 };
@@ -70,22 +70,65 @@ function strike(sample,note,settings,start,length,attack,release){
     return value*smoothGain(age/attack)*smoothGain(tail/release);
   };
 }
+// A tipped rainstick makes many brief impacts. Each excites the hollow
+// body and a shorter, brighter rattle; impact density thins as it empties.
+function rainstick(phase,count,result){
+  const inhale=phase.name==='Inhale', hold=phase.name.startsWith('Hold');
+  let seed=inhale?3919:hold?5723:2917;
+  function random(){
+    seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+    return seed/4294967296;
+  }
+  const taps=new Float64Array(count);
+  for(let i=0;i<count;){
+    const x=i/count, direction=hold?.46:inhale?x:1-x;
+    const frequency=(700+1650*direction)*(.63+.72*random());
+    const strength=(hold?.65:1)*(.35+random()*.65);
+    const angle=2*Math.PI*frequency/audioHz;
+    // Small grains have a noisy attack and a quickly damped wooden ring.
+    const damping=.895+.061*random(), end=Math.min(count,i+130);
+    let amp=strength;
+    for(let j=i;j<end;j++){
+      const n=j-i;
+      taps[j]+=amp*(Math.sin(n*angle)+.47*Math.sin(n*angle*.57)+.42*(2*random()-1));
+      amp*=damping;
+    }
+    const rate=(hold?300:850)*(.17+.83*(1-x));
+    i+=Math.max(1,Math.round(-Math.log(1-random())*audioHz/rate));
+  }
+  const attack=Math.max(1,Math.min(count*.16,.12*audioHz));
+  const release=Math.max(1,Math.min(count*.45,1.65*audioHz));
+  for(let i=0;i<count;i++){
+    const envelope=smoothGain(i/attack)*smoothGain((count-1-i)/release)*(1-.53*i/count);
+    result.push(Math.round(3300*Math.tanh(taps[i]*.8)*envelope)||0);
+  }
+}
 function cycle(pattern,voice='bells'){
   const settings=instruments[voice];
-  if(!settings)throw Error('Unknown guidance tone: '+voice);
-  const sample=ambience(voice), result=[];
+  if(!settings && voice!=='rainstick')throw Error('Unknown guidance tone: '+voice);
+  const sample=settings?ambience(voice):null, result=[];
   let endTime=0;
   for(const phase of phases(pattern)){
-    const notes=phase.name==='Inhale'?settings.notes:phase.name==='Exhale'?settings.notes.slice().reverse():[settings.base];
     endTime+=phase.seconds;
     const count=Math.round(endTime*audioHz)-result.length;
-    const spacing=Math.min(phase.seconds/(notes.length+.5),
+    if(voice==='rainstick'){rainstick(phase,count,result);continue;}
+    const notes=phase.name==='Inhale'?settings.notes:phase.name==='Exhale'?settings.notes.slice().reverse():[settings.base];
+    const spacing=settings.onsets?0:Math.min(phase.seconds/(notes.length+.5),
       Math.max(settings.spacing,phase.seconds*.52/Math.max(1,notes.length-1)));
     const attack=Math.min(settings.attack,phase.seconds/12)*audioHz;
     const release=Math.min(settings.release,phase.seconds*.38)*audioHz;
     const strikes=notes.map((note,k)=>{
-      const start=Math.round(k*spacing*audioHz);
-      const length=k===notes.length-1?count-start:Math.min(count-start,(spacing+.4)*audioHz);
+      const start=settings.onsets?Math.round(settings.onsets[k]*count):Math.round(k*spacing*audioHz);
+      const next=settings.onsets?settings.onsets[k+1]*count:start+spacing*audioHz;
+      const length=k===notes.length-1?count-start:Math.min(count-start,next-start+.4*audioHz);
+      if(settings.weights){
+        // Let adjacent handpan strikes share a short ringing tail. The final
+        // strike keeps its resonance under the release right to the boundary.
+        const overlap=Math.min(.72*audioHz,count*.14);
+        const end=k===notes.length-1?count:Math.min(count,next+overlap);
+        const render=strike(sample,note,settings,start,end-start+release,attack,release);
+        return i=>settings.weights[k]*render(i)*(end===count?1:smoothGain((end-i)/overlap));
+      }
       return strike(sample,note,settings,start,length,attack,release);
     });
     for(let i=0;i<count;i++){

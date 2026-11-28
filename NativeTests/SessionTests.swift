@@ -15,9 +15,11 @@ final class SessionTests: XCTestCase {
 
     @MainActor func testPracticeStopsWithoutSaving() throws {
         let session = Session()
+        session.tone="rainstick"
         let before=session.files
         session.start(calibration:false,pattern:[2.1,0,3.2,0],minutes:1)
         XCTAssertTrue(session.active, session.error)
+        XCTAssertFalse(session.speech.isSpeaking)
         session.strap.receive(Data([0x10,60,0,4,128,3]))
         session.pauseResume()
         XCTAssertTrue(session.paused)

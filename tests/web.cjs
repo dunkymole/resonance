@@ -17,9 +17,9 @@ async function main(){
     for(const options of [{},devices['Pixel 7']]){
       const context=await browser.newContext(options), page=await context.newPage(), errors=[];
       page.on('pageerror',e=>errors.push(e.message));
-      await page.addInitScript(()=>{
+      await page.addInitScript(model=>{
         const device=new EventTarget(), measurement=new EventTarget();
-        device.id='fixture-h10';
+        device.id='fixture-strap';device.name='Polar '+model+' TEST';
         window.subscriptionStarts=0;window.subscriptionStops=0;
         window.emitHeart=bytes=>{
           measurement.value=new DataView(Uint8Array.from(bytes).buffer);
@@ -41,9 +41,13 @@ async function main(){
         };
         window.chooserCalls=0;
         Object.defineProperty(navigator,'bluetooth',{value:{
-          requestDevice:async()=>{window.chooserCalls++;return device;},getDevices:async()=>[device]
+          requestDevice:async({filters,optionalServices})=>{
+            if(!filters.some(f=>device.name.startsWith(f.namePrefix)) || !optionalServices.includes('heart_rate'))
+              throw Error('Fixture strap is unavailable to the chooser');
+            window.chooserCalls++;return device;
+          },getDevices:async()=>[device]
         }});
-      });
+      },options.isMobile?'H9':'H10');
       await page.goto('http://127.0.0.1:'+server.address().port+'/');
       await require('./themes.cjs')(page);
       await page.evaluate(()=>{window.earlyHeart=true;});
@@ -105,12 +109,16 @@ async function main(){
       await page.click('#audition');await page.waitForFunction(()=>!player.paused && player.currentTime>0);
       assert.equal(await page.locator('#timeline').isVisible(),true);
       await page.selectOption('#tone','keys');await page.waitForFunction(()=>run && run.preview && !player.paused && run.sound.tone==='keys');
+      await page.selectOption('#tone','rainstick');
+      await page.waitForFunction(()=>run && run.preview && !player.paused && run.sound.tone==='rainstick');
       await page.selectOption('#tone','handpan');
       await page.waitForFunction(()=>run && run.preview && !player.paused && run.sound.tone==='handpan');
       await page.selectOption('#tone','bells');
       await page.click('#stop');
       assert.equal(await page.locator('#history, #buzz').count(),0);
+      await page.evaluate(()=>{window.spoken=[];announce=text=>window.spoken.push(text);});
       await page.click('#start');
+      assert.deepEqual(await page.evaluate(()=>window.spoken),[]);
       assert.equal(await page.textContent('#stop'),'Stop');
       await page.waitForFunction(()=>!player.paused && player.currentTime>0);
       await page.getByText('Reconnect strap',{exact:true}).click();
@@ -155,6 +163,7 @@ async function main(){
       assert.equal(await page.locator('#review').isVisible(),false);await page.click('#start');
       await page.evaluate(()=>{player.currentTime=182;});
       await page.waitForFunction(()=>stageIndex===2 && !player.seeking && !player.paused);
+      assert((await page.evaluate(()=>window.spoken)).some(text=>text.includes('6.5 breaths per minute')));
       await page.evaluate(()=>window.emitHeart([16,70,0,4,128,3]));
       await page.click('#skip');await page.locator('#ratings select').selectOption('2');await page.click('#stop');
       await page.waitForFunction(()=>calibrations.length===1 && calibrations[0].stages.length===4 && calibrations[0].stages[3].outcome==='stopped');

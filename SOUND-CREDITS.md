@@ -1,6 +1,6 @@
 # Sound credits
 
-The handpan is an original synthesized cue with a short finger strike and decaying tuned-steel overtones.
+The handpan is an original synthesized cue with a short finger strike and decaying tuned-steel overtones. The rainstick uses synthesized bead impacts shaped to the duration of each breathing phase.
 
 The following recordings have their own licenses. Resonance converts them to mono 12 kHz PCM, adjusts their levels and crossfades the ambience loops. Guidance cues use trimmed, softened and pitch-shifted instrument samples.
 

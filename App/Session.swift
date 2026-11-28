@@ -8,7 +8,7 @@ typealias Row = [String: Any]
 final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     let core = Core(), strap = Strap(), speech = AVSpeechSynthesizer()
     lazy var practiceTrace = LivePracticeTrace(core:core)
-    @Published var signal = "H10 disconnected"
+    @Published var signal = "Strap disconnected"
     @Published var title = "Ready"
     @Published var phase = ""
     @Published var cycleProgress = 0.0
@@ -101,8 +101,11 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         isCalibration = calibration && !preview
         isPreview = preview
         if preview { stages = [["name":"Preview","seconds":pattern.reduce(0,+),"pattern":pattern]] }
-        guard let bed=core.recording(background), let instrument=core.recording(tone) else {error="Could not load soundscape";return}
-        _ = core.call("installSound",[tone,instrument])
+        guard let bed=core.recording(background) else {error="Could not load soundscape";return}
+        if tone != "rainstick" {
+            guard let instrument=core.recording(tone) else {error="Could not load guidance tone";return}
+            _ = core.call("installSound",[tone,instrument])
+        }
         ambienceSamples=bed; bedOffset=0
         practiceTrace.reset(duration:!calibration && !preview ? Double(minutes*60) : 0)
         started=Date(); id=UUID(); index=0; logs=[]; ratings=[:]; results=""; error=""
@@ -131,8 +134,10 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
             title=rateKey.map {"Trial · \($0) breaths/min"} ?? name
             MPRemoteCommandCenter.shared().nextTrackCommand.isEnabled = rateKey != nil
             updateNowPlaying()
-            let announcement = pattern == nil ? "\(name). Breathe normally." : "\(title). Breathe in as the tone rises, and out as it falls."
-            if !isPreview {speech.speak(AVSpeechUtterance(string:announcement))}
+            if isCalibration {
+                let announcement = pattern == nil ? "\(name). Breathe normally." : "\(title). Breathe in as the tone rises, and out as it falls."
+                speech.speak(AVSpeechUtterance(string:announcement))
+            }
             tick()
             timer?.invalidate()
             timer=Timer.scheduledTimer(withTimeInterval:0.1,repeats:true){[weak self] _ in self?.tick()}
@@ -214,7 +219,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier:"en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
-        let record: Row=["schema":1,"id":id.uuidString,"started":ISO8601DateFormatter().string(from:started),"localDay":formatter.string(from:started),"source":"Polar H10 Bluetooth notifications when available","rrUnit":"1/1024 s","respiration":"commanded only","stages":logs,"ratings":ratings]
+        let record: Row=["schema":1,"id":id.uuidString,"started":ISO8601DateFormatter().string(from:started),"localDay":formatter.string(from:started),"source":"Bluetooth Heart Rate Service notifications when available","rrUnit":"1/1024 s","respiration":"commanded only","stages":logs,"ratings":ratings]
         do {
             let data=try JSONSerialization.data(withJSONObject:record,options:[.prettyPrinted,.sortedKeys])
             let url=folder.appendingPathComponent("session-\(Int(started.timeIntervalSince1970))-\(id).json")

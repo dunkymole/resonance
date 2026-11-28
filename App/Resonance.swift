@@ -51,7 +51,7 @@ struct PracticeView: View {
                             }.accessibilityValue(Text("\(minutes) minutes"))
                         }
                         Button(calibrating ? "Start calibration" : "Start practice") {start(calibrating)}
-                        Text("Breathe in with the rising tone and out with the falling tone. Holds have a steady tone.")
+                        Text(tone == "rainstick" ? "Breathe in as the rainstick grows brighter. Breathe out as it grows softer and lower." : "Breathe in with the rising tone and out with the falling tone. Holds have a steady tone.")
                     }
                 }
                 .listRowBackground(theme.pacer)
@@ -61,15 +61,16 @@ struct PracticeView: View {
                 if session.active && !calibrating && !session.isPreview && showPracticeTrace {
                     PracticeTraceSection(trace:session.practiceTrace,theme:theme,paused:session.paused)
                 }
-                Section("Polar H10") {
+                Section("Polar H9 / H10") {
                     Text(session.signal).monospacedDigit()
-                    Button("Connect H10") {session.strap.connect()}
+                    Button("Connect strap") {session.strap.connect()}
                     if !calibrating {Toggle("Show live heart chart",isOn:$showPracticeTrace)}
                 }
                 if !session.active {
                     Section("Sound") {
                         Picker("Guidance tone",selection:$tone) {
                             Text("Soft bells").tag("bells"); Text("Handpan").tag("handpan"); Text("Warm keys").tag("keys")
+                            Text("Rainstick").tag("rainstick")
                         }
                         Picker("Background loop",selection:$background) {
                             Text("Babbling stream").tag("stream"); Text("Ocean waves").tag("ocean")

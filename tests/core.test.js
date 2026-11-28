@@ -4,7 +4,7 @@ const {cycle,ambience,audioHz,breathPosition,phaseAt,parseHR,plan,analyze,compar
 assert.deepStrictEqual(parseHR([0x1f,44,1,0,0,0,4,128,3]),{bpm:300,contact:true,rr:[1024,896]});
 assert.deepStrictEqual(parseHR([0,50]).rr,[]);
 assert.throws(()=>parseHR([16,60,7]));
-const voices=['keys','bells','handpan'];
+const voices=['keys','bells','handpan','rainstick'];
 assert.throws(()=>cycle([1,0,1,0],'flute'),/Unknown guidance tone/);
 for(const voice of voices){
  const samples=cycle([2.1,0,3.2,0],voice);
@@ -35,6 +35,37 @@ for(const voice of voices){
    }
    assert.equal(pcm.length,Math.round(total*audioHz));
  }
+}
+// Check the audible direction of each rainstick tilt and the thinning shower.
+const rainstick=cycle([4,0,4,0],'rainstick');
+function grainWindow(start,end){
+ let power=0,change=0;
+ for(let i=Math.round(start*audioHz);i<Math.round(end*audioHz);i++){
+   power+=rainstick[i]**2;
+   change+=(rainstick[i]-rainstick[i-1])**2;
+ }
+ return {rms:Math.sqrt(power/((end-start)*audioHz)),brightness:change/power};
+}
+for(const offset of [0,4]){
+ const early=grainWindow(offset+.3,offset+1),late=grainWindow(offset+2.8,offset+3.5);
+ assert(early.rms>late.rms*2,'rainstick settles as grains run out');
+ assert(offset===0?late.brightness>early.brightness:early.brightness>late.brightness,'direction of tilt');
+}
+const handpan=cycle([4,0,4,0],'handpan'), pitches=[146.83,174.61,220,293.66];
+function prominentNote(start){
+ const power=pitches.map(f=>{
+   let c=0,s=0;
+   for(let i=0;i<1600;i++){
+     const value=handpan[Math.round(start*audioHz)+i],angle=i*f*2*Math.PI/audioHz;
+     c+=value*Math.cos(angle);s+=value*Math.sin(angle);
+   }
+   return c*c+s*s;
+ });
+ return power.indexOf(Math.max(...power));
+}
+for(const offset of [0,4]){
+ const heard=[.1,.86,1.82,2.7].map(time=>prominentNote(offset+time));
+ assert.deepEqual(heard,offset===0?[0,1,2,3]:[3,2,1,0]);
 }
 for(const kind of ['stream','rain','forest','ocean']){
  const bed=ambience(kind);assert(bed.length>=20*audioHz);

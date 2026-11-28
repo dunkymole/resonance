@@ -42,14 +42,14 @@ final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         guard central.state == .poweredOn else { signalLost(); status("Bluetooth unavailable"); return }
         if scanning && device == nil {
-            status("Looking for a worn Polar H10…")
+            status("Looking for a worn Polar H9 or H10…")
             central.scanForPeripherals(withServices: [service])
         }
     }
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         let name = advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? peripheral.name ?? ""
-        guard device == nil, name.hasPrefix("Polar H10") else { return }
+        guard device == nil, (name.hasPrefix("Polar H10") || name.hasPrefix("Polar H9")) else { return }
         central.stopScan()
         device = peripheral
         peripheral.delegate = self
@@ -66,7 +66,7 @@ final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         device = nil
         signalLost()
-        status("H10 disconnected")
+        status("Strap disconnected")
         if scanning { central.scanForPeripherals(withServices: [service]) }
     }
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
@@ -79,7 +79,7 @@ final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     }
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
         if !characteristic.isNotifying {signalLost()}
-        status(characteristic.isNotifying ? "H10 connected · waiting for beats" : "Could not subscribe to H10")
+        status(characteristic.isNotifying ? "Strap connected · waiting for beats" : "Could not subscribe to the strap")
     }
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         if error == nil, characteristic.uuid == measurement, let data = characteristic.value { receive(data) }
