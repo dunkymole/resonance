@@ -88,7 +88,6 @@ function controls(){
   if(run)el('review').disabled=true;
   else el('review').disabled=new Set(selectedCalibrations().map(s=>s.localDay||s.started.slice(0,10))).size!==2;
   el('audition').disabled=!!run;
-  el('solo').disabled=!!run && !run.preview;
   for(const id of ['tone','bed','level'])el(id).disabled=!!run&&!run.preview;
   for(const id of ['practice','calibration','start','repeat','savePace'])el(id).disabled=!!run;
   el('start').hidden=!!run;el('pause').hidden=el('stop').hidden=!run;
@@ -146,7 +145,7 @@ function finish(outcome){
   if(record.preview)last=saved[0]||null;
   controls();ratings();if(!record.preview)storeRecord(record);message(record.preview?'Preview ended.':'Session ended.');
 }
-function start(rates,preview=false,solo=false){
+function start(rates,preview=false){
   if(run || ((preview||mode==='Practice')&&!el('settings').reportValidity()))return;
   const nums=fields.map(id=>Number(el(id).value)), now=new Date();
   const stages=preview?[{name:'Preview',pattern:nums.slice(0,4),seconds:nums.slice(0,4).reduce((a,b)=>a+b,0)}]:mode==='Calibration'?plan(rates):[{name:'Practice',pattern:nums.slice(0,4),seconds:nums[4]*60}];
@@ -154,7 +153,7 @@ function start(rates,preview=false,solo=false){
   for(const s of stages){s.offset=offset;offset+=s.seconds;s.rawPackets=[];s.interrupted=false;s.outcome='pending';}
   const day=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
   run={schema:1,id:crypto.randomUUID(),mode,started:now.toISOString(),localDay:day,rrUnit:'1/1024 s',respiration:'commanded only',source:'Web Bluetooth H10 when available',notes:el('notes').value,ratings:{},stages};
-  run.preview=preview;run.solo=solo;run.sound={tone:el('tone').value,background:solo?'off':el('bed').value,level:solo?0:Number(el('level').value)};
+  run.preview=preview;run.sound={tone:el('tone').value,background:el('bed').value,level:Number(el('level').value)};
   last=run;stageIndex=0;speakPhase='';message('');el('report').textContent='';el('repeat').hidden=el('savePace').hidden=true;
   audioURL=URL.createObjectURL(wave(stages));player.src=audioURL;
   enter();player.play().catch(e=>{if(run)message('Audio could not start. Tap Resume. '+e.message);});controls();tick();
@@ -195,31 +194,51 @@ function packet(event){
   sync();const s=run.stages[stageIndex];
   s.rawPackets.push({...data,t:player.currentTime-s.offset,arrivalUptime:performance.now()/1000,payloadHex:Array.from(bytes,n=>n.toString(16).padStart(2,'0')).join('')});
 }
-async function connect(){
+function strapDisconnected(event){
+  if(event.target!==sensor)return;
+  if(reading)reading.removeEventListener('characteristicvaluechanged',packet);
+  reading=null;signalAt=0;el('signal').textContent='H10 disconnected';el('connect').textContent='Reconnect strap';
+  el('chooseStrap').hidden=false;
+  if(run)run.stages[stageIndex].interrupted=true;
+}
+async function restoreStrap(){
+  try{
+    const id=localStorage.getItem('resonance.strapId');
+    if(!id || !navigator.bluetooth?.getDevices)return;
+    const devices=await navigator.bluetooth.getDevices();
+    const remembered=devices.find(device=>device.id===id);
+    if(!sensor && !el('connect').disabled && remembered){
+      sensor=remembered;el('connect').textContent='Reconnect strap';
+      el('signal').textContent='Previously selected H10';el('chooseStrap').hidden=false;
+    }
+  }catch{/* Device access can expire; the chooser remains available. */}
+}
+async function connect(choose=false){
   el('connect').disabled=true;
+  el('chooseStrap').disabled=true;
   try{
     if(sensor && sensor.gatt.connected){sensor.gatt.disconnect();return;}
-    sensor=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'Polar H10',services:['heart_rate']}]});
-    sensor.addEventListener('gattserverdisconnected',()=>{
-      if(reading)reading.removeEventListener('characteristicvaluechanged',packet);
-      reading=null;signalAt=0;el('signal').textContent='H10 disconnected';el('connect').textContent='Reconnect strap';
-      if(run)run.stages[stageIndex].interrupted=true;
-    },{once:true});
+    if(choose || !sensor)sensor=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'Polar H10',services:['heart_rate']}]});
+    sensor.addEventListener('gattserverdisconnected',strapDisconnected);
     const gatt=await sensor.gatt.connect();const service=await gatt.getPrimaryService('heart_rate');
     reading=await service.getCharacteristic('heart_rate_measurement');reading.addEventListener('characteristicvaluechanged',packet);
     await reading.startNotifications();el('signal').textContent='Connected · waiting for beats';el('connect').textContent='Disconnect strap';
+    el('chooseStrap').hidden=true;
+    try{localStorage.setItem('resonance.strapId',sensor.id);}catch{}
   }catch(e){if(sensor && sensor.gatt.connected)sensor.gatt.disconnect();message('Bluetooth: '+e.message);}
-  finally{el('connect').disabled=false;}
+  finally{el('connect').disabled=false;el('chooseStrap').disabled=false;
+    if(sensor && !sensor.gatt.connected){el('chooseStrap').hidden=false;el('connect').textContent='Reconnect strap';}}
 }
 el('start').onclick=()=>start();el('practice').onclick=()=>modeView('Practice');el('calibration').onclick=()=>modeView('Calibration');
-el('connect').onclick=connect;
+el('connect').onclick=()=>connect();
+el('chooseStrap').onclick=()=>connect(true);
+restoreStrap();
 el('audition').onclick=()=>start(undefined,true);
-el('solo').onclick=()=>{if(run && run.preview)finish('stopped');start(undefined,true,true);};
 for(const id of ['tone','bed','level']){
   try{const value=localStorage.getItem('resonance.'+id);if(value!==null)el(id).value=value;}catch{}
   el(id).onchange=()=>{
     try{localStorage.setItem('resonance.'+id,el(id).value);}catch{}
-    if(run && run.preview){const solo=run.solo && id==='tone';finish('stopped');start(undefined,true,solo);}
+    if(run && run.preview){finish('stopped');start(undefined,true);}
   };
 }
 if(!navigator.bluetooth){el('connect').disabled=true;el('signal').textContent='Bluetooth unavailable here. Use Chrome on Windows, Android or Mac, or the native iPhone app.';}

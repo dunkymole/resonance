@@ -65,7 +65,7 @@ function bellVoice(p) {
     return 4800*sum;
   };
 }
-function cycle(pattern,voice='keys') {
+function cycle(pattern,voice='bells') {
   const instruments={keys:keysVoice,flute:fluteVoice,bells:bellVoice};
   const instrument=instruments[voice];
   if(!instrument)throw Error('Unknown guidance instrument');

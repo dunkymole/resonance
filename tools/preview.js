@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('fs'), {cycle,ambience,audioHz}=require('../App/core');
-const pcm=cycle([5,0,5,0],process.argv[3]||'keys'),bed=ambience(process.argv[4]||'stream');
+const pcm=cycle([4,0,6,0],process.argv[3]||'bells'),bed=ambience(process.argv[4]||'stream');
 const audio=Buffer.alloc(300*audioHz*2);
 for(let i=0;i<audio.length/2;i++)audio.writeInt16LE(Math.trunc(pcm[i%pcm.length]+.35*bed[i%bed.length]),2*i);
 const header=Buffer.alloc(44);

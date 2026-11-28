@@ -17,9 +17,33 @@ async function main(){
     for(const options of [{},devices['Pixel 7']]){
       const context=await browser.newContext(options), page=await context.newPage(), errors=[];
       page.on('pageerror',e=>errors.push(e.message));
+      await page.addInitScript(()=>{
+        const device=new EventTarget(), measurement=new EventTarget();
+        device.id='fixture-h10';
+        measurement.startNotifications=async()=>measurement;
+        device.gatt={
+          connected:false,
+          async connect(){this.connected=true;return this;},
+          disconnect(){this.connected=false;device.dispatchEvent(new Event('gattserverdisconnected'));},
+          async getPrimaryService(){return {getCharacteristic:async()=>measurement};}
+        };
+        window.chooserCalls=0;
+        Object.defineProperty(navigator,'bluetooth',{value:{
+          requestDevice:async()=>{window.chooserCalls++;return device;},getDevices:async()=>[device]
+        }});
+      });
       await page.goto('http://127.0.0.1:'+server.address().port+'/');
-      await page.selectOption('#bed','rain');await page.selectOption('#tone','bells');
-      await page.click('#solo');await page.waitForFunction(()=>!player.paused && run.solo);
+      await page.getByText('Connect strap',{exact:true}).click();
+      await page.getByText('Disconnect strap',{exact:true}).click();
+      await page.getByText('Reconnect strap',{exact:true}).click();
+      assert.equal(await page.evaluate(()=>window.chooserCalls),1);
+      await page.reload();
+      await page.getByText('Reconnect strap',{exact:true}).click();
+      assert.equal(await page.evaluate(()=>window.chooserCalls),0);
+      assert.equal(await page.inputValue('#tone'),'bells');
+      assert.deepEqual(await Promise.all(['#inhale','#exhale'].map(id=>page.inputValue(id))),['4','6']);
+      await page.selectOption('#bed','off');
+      await page.click('#audition');await page.waitForFunction(()=>!player.paused && run.preview);
       const exactSolo=await page.evaluate(async()=>{
         const body=new DataView(await (await fetch(player.src)).arrayBuffer());
         const expected=cycle(run.stages[0].pattern,'bells');
@@ -27,6 +51,7 @@ async function main(){
       });
       assert.equal(exactSolo,true,'solo WAV must contain only the selected instrument');
       await page.click('#stop');
+      await page.selectOption('#bed','rain');
       await page.click('#audition');await page.waitForFunction(()=>!player.paused && player.currentTime>0);
       assert.equal(await page.locator('#timeline').isVisible(),true);
       await page.selectOption('#tone','flute');await page.waitForFunction(()=>run.preview && !player.paused && run.sound.tone==='flute');

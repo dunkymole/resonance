@@ -12,7 +12,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var phase = ""
     @Published var cycleProgress = 0.0
     @Published var nextCue = ""
-    var tone = "keys", background = "stream", backgroundLevel = 0.35
+    var tone = "bells", background = "stream", backgroundLevel = 0.35
     private(set) var isPreview = false
     private var ambienceSamples: [Int16] = [0]
     private var bedOffset = 0

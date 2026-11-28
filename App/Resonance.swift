@@ -6,14 +6,14 @@ import SwiftUI
 
 struct PracticeView: View {
     @StateObject private var session = Session()
-    @AppStorage("inhale") private var inhale = 5.0
-    @AppStorage("exhale") private var exhale = 5.0
+    @AppStorage("inhale") private var inhale = 4.0
+    @AppStorage("exhale") private var exhale = 6.0
     @AppStorage("holdIn") private var holdIn = 0.0
     @AppStorage("holdOut") private var holdOut = 0.0
     @AppStorage("minutes") private var minutes = 5
     @AppStorage("haptics") private var haptics = false
     @AppStorage("visual") private var visual = true
-    @AppStorage("tone") private var tone = "keys"
+    @AppStorage("tone") private var tone = "bells"
     @AppStorage("background") private var background = "stream"
     @AppStorage("backgroundLevel") private var backgroundLevel = 0.35
     @State private var notes = ""
@@ -54,7 +54,6 @@ struct PracticeView: View {
                         }
                         Slider(value:$backgroundLevel,in:0...1) {Text("Background volume")}
                         Button("Preview one breath") {start(false,preview:true)}
-                        Button("Preview tone only") {start(false,preview:true,solo:true)}
                     }
                     Section("Daily pattern") {
                         duration("Inhale", $inhale, 0.5...15)
@@ -125,10 +124,10 @@ struct PracticeView: View {
             }.navigationTitle("Resonance")
         }
     }
-    private func start(_ calibration: Bool, rates: [Double]? = nil, preview: Bool = false, solo: Bool = false) {
+    private func start(_ calibration: Bool, rates: [Double]? = nil, preview: Bool = false) {
         comparison=""; suggested=nil; retest=[]
         session.haptics=haptics; session.notes=notes
-        session.tone=tone;session.background=solo ? "off" : background;session.backgroundLevel=solo ? 0 : backgroundLevel
+        session.tone=tone;session.background=background;session.backgroundLevel=backgroundLevel
         session.start(calibration:calibration,pattern:[inhale,holdIn,exhale,holdOut],minutes:minutes,rates:rates,preview:preview)
     }
     private func duration(_ name:String,_ value:Binding<Double>,_ range:ClosedRange<Double>) -> some View {
