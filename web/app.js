@@ -30,8 +30,37 @@ async function loadHistory(){
   const db=await database;
   const records=await new Promise((ok,fail)=>{const req=db.transaction('sessions').objectStore('sessions').getAll();
     req.onsuccess=()=>ok(req.result);req.onerror=()=>fail(req.error);});
-  saved=records.sort((a,b)=>b.started.localeCompare(a.started)); historyView(saved);
+  saved=records.sort((a,b)=>b.started.localeCompare(a.started)); historyView(saved);renderPair();
 }
+const slotFields=['slot1','slot2'];
+function selectedCalibrations(){
+  return slotFields.map(id=>saved.find(s=>s.id===el(id).value)).filter(Boolean)
+    .sort((a,b)=>b.started.localeCompare(a.started));
+}
+function updatePair(){
+  const pair=selectedCalibrations();
+  const days=new Set(pair.map(s=>s.localDay || s.started.slice(0,10)));
+  el('review').disabled=!!run || days.size!==2;
+  el('pairStatus').textContent=pair.length<2?'Choose two recorded calibrations.':days.size<2?'These sessions are from the same day. Choose another day.':'Ready to compare.';
+  confirmed=null;el('report').textContent='';el('savePace').hidden=true;
+  repeatRates=retest(pair);el('repeat').hidden=!repeatRates.length;el('repeat').disabled=!!run;
+}
+function renderPair(){
+  const records=saved.filter(s=>s.mode==='Calibration' && !s.preview && !s.stages.some(t=>t.outcome==='active'||t.outcome==='pending'));
+  for(const id of slotFields){
+    const select=el(id);let selected=select.value;
+    try{selected=localStorage.getItem('resonance.'+id)||'';}catch{}
+    select.replaceChildren(new Option('Empty',''));
+    for(const s of records)select.add(new Option(new Date(s.started).toLocaleString(),s.id));
+    select.value=records.some(s=>s.id===selected)?selected:'';
+  }
+  updatePair();
+}
+for(const id of slotFields)el(id).onchange=()=>{
+  try{localStorage.setItem('resonance.'+id,el(id).value);}catch{message('Slot selection could not be saved on this device.');}
+  updatePair();
+};
+window.addEventListener('storage',event=>{if(slotFields.some(id=>event.key==='resonance.'+id))loadHistory().catch(e=>message(e.message));});
 function historyView(records){
   el('history').replaceChildren();
   if(!records.length) el('history').textContent='Your saved sessions will appear here.';
@@ -55,6 +84,9 @@ function modeView(next){
   el('settings').querySelector('fieldset').disabled=cal;
 }
 function controls(){
+  for(const id of slotFields)el(id).disabled=!!run;
+  if(run)el('review').disabled=true;
+  else el('review').disabled=new Set(selectedCalibrations().map(s=>s.localDay||s.started.slice(0,10))).size!==2;
   el('audition').disabled=!!run;
   el('solo').disabled=!!run && !run.preview;
   for(const id of ['tone','bed','level'])el(id).disabled=!!run&&!run.preview;
@@ -201,7 +233,7 @@ el('skip').onclick=()=>{
   closeStage('skipped');stageIndex++;player.currentTime=run.stages[stageIndex].offset;enter();storeRecord(run);
 };
 el('notes').onchange=()=>{if(last&&!last.preview){last.notes=el('notes').value;storeRecord(last);}};
-el('review').onclick=async()=>{try{await loadHistory();const result=compare(saved);el('report').textContent=result.text;
+el('review').onclick=()=>{try{const result=compare(selectedCalibrations());el('report').textContent=result.text;
   confirmed=result.rate;repeatRates=result.retest;el('savePace').hidden=!confirmed;el('repeat').hidden=!repeatRates.length;}catch(e){message(e.message);}};
 el('savePace').onclick=()=>{for(const id of ['inhale','exhale'])el(id).value=(30/confirmed).toFixed(1);
   el('holdIn').value=el('holdOut').value=0;savePrefs();modeView('Practice');message('Daily pattern saved.');};

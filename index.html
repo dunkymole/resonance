@@ -19,5 +19,10 @@
 <label><input type="checkbox" id="visual" checked> Visual guidance</label> <label><input type="checkbox" id="buzz"> Haptic cues</label></section></div>
 <section class="details"><h2>Session notes</h2><textarea id="notes" rows="2" placeholder="Posture, caffeine, exercise, medication, how you felt"></textarea>
 <div id="ratings"></div><p id="message" role="status"></p></section>
-<section class="details"><h2>History</h2><div id="history"></div><button id="review">Compare calibrations</button><pre id="report"></pre><button id="savePace" hidden>Save suggested pattern</button> <button id="repeat" hidden>Repeat promising rates</button></section>
+<section class="details"><h2>Calibration pair</h2>
+<p>After recording, choose a calibration from each of two different days. Select Empty to clear a slot. Your recordings stay in History.</p>
+<fieldset><label>Slot 1<select id="slot1"><option value="">Empty</option></select></label><label>Slot 2<select id="slot2"><option value="">Empty</option></select></label></fieldset>
+<p id="pairStatus"></p><button id="review" disabled>Analyze pair</button> <button id="repeat" hidden>Repeat promising rates</button>
+<pre id="report"></pre><button id="savePace" hidden>Save for daily practice</button></section>
+<section class="details"><h2>History</h2><div id="history"></div></section>
 </main></body></html>

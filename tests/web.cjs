@@ -49,6 +49,23 @@ async function main(){
       await page.evaluate(()=>navigator.serviceWorker.ready);
       await context.setOffline(true);await page.reload();await page.getByText('Export JSON',{exact:true}).first().waitFor();
       assert.equal(await page.getByText('Export JSON',{exact:true}).count(),2);
+      await page.evaluate(async()=>{
+        for(const [id,day] of [['a','2026-01-01'],['b','2026-01-08'],['c','2026-01-08']]){
+          const stages=[5,6].map(rate=>({rate,outcome:'completed',analysis:{eligible:true,amplitude:rate===5?12:6,concentration:rate===5?.85:.5,coverage:1}}));
+          await storeRecord({id,mode:'Calibration',started:day+'T12:00:00Z',localDay:day,ratings:{5:4,6:4},stages});
+        }
+      });
+      await page.selectOption('#slot1','c');await page.selectOption('#slot2','b');
+      assert(await page.locator('#review').isDisabled());
+      await page.selectOption('#slot1','a');await page.reload();
+      await page.click('#review');await page.click('#savePace');
+      assert.equal(await page.inputValue('#inhale'),'6.0');
+      await page.selectOption('#slot2','');await page.reload();
+      await page.waitForFunction(()=>document.querySelectorAll('.record').length===5);
+      assert(await page.locator('#review').isDisabled());
+      assert.equal(await page.inputValue('#slot1'),'a');
+      assert.equal(Number(await page.inputValue('#exhale')),6);
+      assert.equal(await page.locator('.record').count(),5);
       assert.deepEqual(errors,[]);await context.close();
     }
   }finally{await browser.close();server.close();}
