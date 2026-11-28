@@ -137,20 +137,12 @@ function guidanceRecording(voice){
   return voice==='shorewash'?'ocean':voice;
 }
 function guidanceRecordings(voice){
-  return voice==='shorewash'?['ocean','bells']:[guidanceRecording(voice)];
+  return [guidanceRecording(voice)];
 }
-// Two brief strikes mark direction; the wave continues uninterrupted underneath.
-function shoreSignal(output,start,count,inhale,bell){
-  const spacing=Math.min(Math.round(.26*audioHz),Math.floor(count*.38));
-  const length=Math.min(Math.round(.38*audioHz),count-spacing);
-  const rates=inhale?[2/3,1]:[1,2/3];
-  for(const [note,rate] of rates.entries()){
-    for(let age=0;age<length;age++){
-      const attack=smoothGain(age/(.014*audioHz));
-      const release=smoothGain((length-1-age)/(length*.63));
-      output[start+note*spacing+age]+=Math.round(.68*pcmAt(bell,age*rate)*attack*release);
-    }
-  }
+// A warm fundamental with a little octave colour. No detuning or attack transient.
+function shorePad(pitch,age){
+  const angle=age*(2*Math.PI*pitch/audioHz);
+  return 620*(Math.sin(angle)+.12*Math.sin(2*angle));
 }
 function shoreWash(sample,parts){
   // Play up to the crest on inhale and continue through it on exhale. Pick
@@ -166,9 +158,10 @@ function shoreWash(sample,parts){
     const count=end-start,hold=phase.name.startsWith('Hold');
     const anchor=hold?24*audioHz:phase.name==='Inhale'?crest-count:crest;
     const source=Math.max(0,Math.min(anchor,sample.length-count-splice));
-    return {start,count,source,level:hold?.65:1};
+    const pitch=hold?0:phase.name==='Inhale'?392:261.63;
+    return {start,count,source,pitch,level:hold?.65:1};
   });
-  const output=new Array(end),bell=ambience('bells');
+  const output=new Array(end);
   for(const [index,clip] of clips.entries()){
     const previous=clips[(index+clips.length-1)%clips.length];
     const tail=previous.source+previous.count;
@@ -176,16 +169,17 @@ function shoreWash(sample,parts){
     // Only crossfade when jumping to a different passage or changing level.
     const blend=tail===clip.source && previous.level===clip.level?0:
       Math.min(splice,Math.floor(clip.count/2),Math.floor(previous.count/2));
+    const fade=Math.min(Math.round(.42*audioHz),Math.floor(clip.count*.4),Math.floor(previous.count*.4));
     for(let i=0;i<clip.count;i++){
       let value=sample[clip.source+i]*clip.level;
       if(i<blend){
         const outgoing=sample[tail+i]*previous.level;
         value=outgoing+(value-outgoing)*smoothGain(i/blend);
       }
-      output[clip.start+i]=Math.round(value);
-    }
-    if(!parts[index].name.startsWith('Hold')){
-      shoreSignal(output,clip.start,clip.count,parts[index].name==='Inhale',bell);
+      const inGain=smoothGain(i/Math.max(1,fade));
+      let pad=clip.pitch?shorePad(clip.pitch,i)*inGain:0;
+      if(previous.pitch && i<fade)pad+=shorePad(previous.pitch,previous.count+i)*(1-inGain);
+      output[clip.start+i]=Math.round(value+pad);
     }
   }
   return output;

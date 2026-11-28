@@ -18,7 +18,7 @@
     "sourceUrl": "https://freesound.org/people/Luftrum/sounds/48412/",
     "license": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "adaptation": "Porrumentzio edited the waves for Blanket. Resonance trims, level-adjusts and crossfades the background loop. Shore wash follows the surge and retreat at their original speed and adds quiet glockenspiel markers.",
+    "adaptation": "Porrumentzio edited the waves for Blanket. Resonance trims, level-adjusts and crossfades the background loop. Shore wash follows the surge and retreat at their original speed over a soft synthesized tone, higher on inhale and lower on exhale.",
     "via": [
       {
         "title": "Blanket Web",
@@ -78,11 +78,6 @@
         "label": "Soft bells"
       },
       {
-        "kind": "guidance",
-        "id": "shorewash",
-        "label": "Shore wash"
-      },
-      {
         "kind": "completion",
         "id": "endCue",
         "label": "Practice completion sound"
@@ -93,7 +88,7 @@
     "sourceUrl": "https://github.com/sgossner/VSCO-2-CE",
     "license": "CC0 1.0",
     "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "adaptation": "Resonance uses a trimmed glockenspiel strike for Soft bells, for quiet rising and falling note pairs in Shore wash, and for the optional end-of-practice sound.",
+    "adaptation": "Resonance uses a trimmed glockenspiel strike for Soft bells and for the optional end-of-practice sound.",
     "via": []
   },
   {

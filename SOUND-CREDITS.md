@@ -8,7 +8,7 @@ Resonance bundles mono 12 kHz excerpts. Each recording retains its original lice
 
 [oceanwavescrushing.wav](https://freesound.org/people/Luftrum/sounds/48412/) by Luftrum. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-Used for Shore wash (guidance) and Ocean waves (background). Porrumentzio edited the waves for Blanket. Resonance trims, level-adjusts and crossfades the background loop. Shore wash follows the surge and retreat at their original speed and adds quiet glockenspiel markers.
+Used for Shore wash (guidance) and Ocean waves (background). Porrumentzio edited the waves for Blanket. Resonance trims, level-adjusts and crossfades the background loop. Shore wash follows the surge and retreat at their original speed over a soft synthesized tone, higher on inhale and lower on exhale.
 
 Source edition: [Blanket Web](https://github.com/mkalmousli/blanket-web), [Blanket recording credits](https://github.com/rafaelmardojai/blanket/blob/master/SOUNDS_LICENSING.md).
 
@@ -26,11 +26,11 @@ Source edition: [Kraken Isles mono edition](https://github.com/DanWahlin/kraken-
 
 Used for Warm keys (guidance). Resonance trims the upright piano sample and plays a three-note phrase at different pitches.
 
-## Soft bells / Shore wash / Practice completion sound
+## Soft bells / Practice completion sound
 
 [Glockenspiel, VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-Used for Soft bells (guidance) and Shore wash (guidance) and Practice completion sound (completion). Resonance uses a trimmed glockenspiel strike for Soft bells, for quiet rising and falling note pairs in Shore wash, and for the optional end-of-practice sound.
+Used for Soft bells (guidance) and Practice completion sound (completion). Resonance uses a trimmed glockenspiel strike for Soft bells and for the optional end-of-practice sound.
 
 ## Babbling stream
 

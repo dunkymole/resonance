@@ -79,15 +79,18 @@ function shoreLevel(start,end){
 }
 assert(shoreLevel(3,4)>shoreLevel(.7,1.7)*1.15,'incoming wash builds during inhale');
 assert(shoreLevel(4,5)>shoreLevel(9,10)*1.15,'outgoing wash recedes during exhale');
-// Between the two-note phase markers, the wave is the unprocessed recording.
+// Isolate the additive pad to verify that the underlying field recording is untouched.
 const ocean=ambience('ocean');
-assert.deepEqual(guidanceRecordings('shorewash'),['ocean','bells']);
-for(let i=Math.round(.65*audioHz);i<surf.length;i++){
- if(i>=4*audioHz && i<4.65*audioHz)continue;
- assert.equal(surf[i],ocean[14.75*audioHz+i],'shore recording diverged at sample '+i);
+function isolatedPad(pattern){
+ const source=ocean.slice();
+ try{ocean.fill(0);return cycle(pattern,'shorewash');}finally{ocean.set(source);}
 }
-// Measure the two recorded bell pitches in the final mix, including the surf.
-function bellPower(pcm,onset,pitch){
+assert.deepEqual(guidanceRecordings('shorewash'),['ocean']);
+const shorePad=isolatedPad([4,0,6,0]);
+for(let i=Math.round(.28*audioHz);i<surf.length;i++){
+ assert.equal(surf[i]-shorePad[i],ocean[14.75*audioHz+i],'shore recording diverged at sample '+i);
+}
+function pitchPower(pcm,onset,pitch){
  let real=0,imag=0;
  for(let i=0;i<960;i++){
    const sample=pcm[Math.round(onset*audioHz)+i]*Math.sin(Math.PI*i/960)**2;
@@ -98,17 +101,21 @@ function bellPower(pcm,onset,pitch){
 }
 for(const duration of [.5,4]){
  const mix=cycle([duration,0,6,0],'shorewash');
- const spacing=Math.min(.26,.38*duration);
- for(const [onset,low] of [[0,true],[spacing,false],[duration,false],[duration+.26,true]]){
-   const lower=bellPower(mix,onset+.045,528),upper=bellPower(mix,onset+.045,792);
-   assert(low?lower>4*upper:upper>4*lower,'shore cue pitch at '+onset);
+ for(const [onset,high] of [[duration*.50,true],[duration*.78,true],[duration+1,false],[duration+4,false]]){
+   const lower=pitchPower(mix,onset,261.63),upper=pitchPower(mix,onset,392);
+   assert(high?upper>4*lower:lower>4*upper,'sustained shore cue pitch at '+onset);
  }
 }
+// The incoming note swells gradually from quiet through the outgoing pitch.
+assert(pitchPower(shorePad,.01,392)*20<pitchPower(shorePad,.48,392));
+assert(pitchPower(shorePad,4.01,261.63)*20<pitchPower(shorePad,4.48,261.63));
 // At the longest setting the exhale uses the earlier breaker to leave room
 // for a full 15-second retreat. Adding holds must never restart its wave.
 const longShore=cycle([15,10,15,10],'shorewash');
+const longPad=isolatedPad([15,10,15,10]);
+assert(longPad.slice(16*audioHz,24*audioHz).every(value=>value===0));
 for(let i=audioHz;i<15*audioHz;i++){
- assert.equal(longShore[25*audioHz+i],ocean[Math.round(13.95*audioHz)+i]);
+ assert.equal(longShore[25*audioHz+i]-longPad[25*audioHz+i],ocean[Math.round(13.95*audioHz)+i]);
 }
 for(const kind of ['stream','rain','forest','ocean']){
  const bed=ambience(kind);assert(bed.length>=20*audioHz);

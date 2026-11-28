@@ -22,16 +22,16 @@
 <div class="actions"><button id="start">Start practice</button><button id="audition">Preview one breath</button><button id="pause" hidden>Pause</button><button id="skip" hidden>Skip rate</button><button id="stop" hidden>Stop</button></div>
 <p id="message" role="status"></p>
 <details id="practiceChart" class="practice-chart" open hidden>
-<summary aria-labelledby="telemetryHeading">
+<summary aria-labelledby="telemetryHeading" aria-describedby="telemetryValues">
 <span id="telemetryHeading">Live readings</span>
-<span class="trace-values">
+<span class="trace-values" id="telemetryValues">
   <span class="trace-hr">Heart rate <strong id="telemetryHR">-</strong> bpm</span>
   <span class="trace-hrv">HRV <strong id="telemetryHRV">-</strong> ms</span>
 </span>
 </summary>
 <svg id="telemetryPlot" role="img" aria-label="Heart rate above and 30-second RMSSD below, plotted against elapsed practice time"></svg>
 <p id="telemetryStatus"></p>
-<p class="trace-caption">Elapsed practice time · HRV uses a 30-second window. Gaps indicate missing or unusable readings.</p>
+<p class="trace-caption">Elapsed practice time · HRV is 30-second RMSSD. Gaps indicate missing or unusable readings.</p>
 </details>
 <details class="learn"><summary>What is resonance breathing?</summary>
 <p>Your heart usually speeds up a little as you breathe in and slows as you breathe out. At a particular slow pace, that rhythm can line up with the reflex that keeps blood pressure steady. The rise and fall in heart rate becomes more pronounced. This is called resonance.</p>
