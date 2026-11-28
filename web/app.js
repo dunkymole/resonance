@@ -61,6 +61,7 @@ function announce(text){
   if('speechSynthesis' in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(text));}
 }
 function practiceGuide(){
+  if(el('tone').value==='shorewash')return 'Breathe in as the wave rolls up the shore. Breathe out as the water recedes.';
   return el('tone').value==='rainstick'?'Breathe in as the beads grow brighter. Breathe out as they grow softer and lower.':'Breathe in as the tone rises. Breathe out as it falls.';
 }
 function modeView(next){
@@ -151,8 +152,9 @@ function loadSound(kind){
 let startRequest=0;
 async function start(rates,preview=false){
   const request=++startRequest, selectedMode=mode, tone=el('tone').value, bed=el('bed').value;
-  if(!soundSamples.has(tone) || !soundSamples.has(bed)){
-    try{await Promise.all([loadSound(tone),loadSound(bed)]);}
+  const recording=guidanceRecording(tone);
+  if(!soundSamples.has(recording) || !soundSamples.has(bed)){
+    try{await Promise.all([loadSound(recording),loadSound(bed)]);}
     catch(e){if(request===startRequest)message('Sound unavailable. Try again. '+e.message);return;}
     if(request!==startRequest || mode!==selectedMode || tone!==el('tone').value || bed!==el('bed').value)return;
   }
@@ -336,7 +338,7 @@ for(const id of ['tone','bed','level']){
   };
 }
 el('guide').textContent=practiceGuide();
-Promise.all([loadSound(el('tone').value),loadSound(el('bed').value)]).catch(()=>{});
+Promise.all([loadSound(guidanceRecording(el('tone').value)),loadSound(el('bed').value)]).catch(()=>{});
 if(!navigator.bluetooth){el('connect').disabled=true;el('signal').textContent=/CriOS/.test(navigator.userAgent)?'Chrome on iPhone and iPad supports audio practice only. To record strap data on iPhone, use the native Resonance app.':'Audio practice is available. To record strap data, use a browser with Web Bluetooth or the native iPhone app.';}
 el('stop').onclick=()=>finish('stopped');player.onended=()=>finish('completed');
 player.onpause=()=>{if(run&&!player.ended){livePracticeChart.pause(player.currentTime);run.stages[stageIndex].interrupted=true;controls();if('speechSynthesis'in window)speechSynthesis.cancel();}};

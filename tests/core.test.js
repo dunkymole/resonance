@@ -4,7 +4,7 @@ const {cycle,ambience,audioHz,breathPosition,phaseAt,parseHR,plan,analyze,compar
 assert.deepStrictEqual(parseHR([0x1f,44,1,0,0,0,4,128,3]),{bpm:300,contact:true,rr:[1024,896]});
 assert.deepStrictEqual(parseHR([0,50]).rr,[]);
 assert.throws(()=>parseHR([16,60,7]));
-const voices=['keys','bells','handpan','rainstick'];
+const voices=['keys','bells','shorewash','rainstick'];
 assert.throws(()=>cycle([1,0,1,0],'flute'),/Unknown guidance tone/);
 for(const voice of voices){
  const samples=cycle([2.1,0,3.2,0],voice);
@@ -69,35 +69,16 @@ for(const start of [.15,.5,1.5,2.5,3.4]){
  assert(inhale.brightness>1.2*exhale.brightness,'rainstick phase colour at '+start+'s');
  assert(exhale.rms>inhale.rms*.65 && exhale.rms<inhale.rms*1.5,'rainstick phase level at '+start+'s');
 }
-const handpan=cycle([4,0,4,0],'handpan'), pitches=[220,293.665,349.228,440];
-function prominentNote(start){
- const power=pitches.map(f=>{
-   let c=0,s=0;
-   for(let i=0;i<1600;i++){
-     const value=handpan[Math.round(start*audioHz)+i],angle=i*f*2*Math.PI/audioHz;
-     c+=value*Math.cos(angle);s+=value*Math.sin(angle);
-   }
-   return c*c+s*s;
- });
- return power.indexOf(Math.max(...power));
+// Direction should remain audible without a background or a visual timer.
+const surf=cycle([4,0,6,0],'shorewash');
+function shoreLevel(start,end){
+ let power=0;
+ const first=Math.round(start*audioHz),last=Math.round(end*audioHz);
+ for(let i=first;i<last;i++)power+=surf[i]**2;
+ return Math.sqrt(power/(last-first));
 }
-for(const offset of [0,4]){
- const heard=[.1,.86,1.82,2.7].map(time=>prominentNote(offset+time));
- assert.deepEqual(heard,offset===0?[0,1,2,3]:[3,2,1,0]);
-}
-// After the previous strike's short release, each ascending note should
-// still match its own recorded waveform at the original playback speed.
-const handpanBank=ambience('handpan'),slot=handpanBank.length/pitches.length;
-for(const [index,onset] of [0,.76,1.72,2.6].entries()){
- let dot=0,sourcePower=0,cuePower=0;
- // Skip the long exhale tail that wraps over the first inhale strike.
- const cycleOffset=index===0?4+2.6:onset;
- for(let i=Math.round(.20*audioHz);i<Math.round(.28*audioHz);i++){
-   const source=handpanBank[index*slot+i],cue=handpan[Math.round(cycleOffset*audioHz)+i];
-   dot+=source*cue;sourcePower+=source*source;cuePower+=cue*cue;
- }
- assert(dot/Math.sqrt(sourcePower*cuePower)>.98,'recorded handpan strike '+index);
-}
+assert(shoreLevel(2.8,3.5)>shoreLevel(.5,1.2)*1.15,'incoming wash builds during inhale');
+assert(shoreLevel(4.8,5.8)>shoreLevel(8.3,9.3)*1.15,'outgoing wash recedes during exhale');
 for(const kind of ['stream','rain','forest','ocean']){
  const bed=ambience(kind);assert(bed.length>=20*audioHz);
  assert(Math.abs(bed[0]-bed[bed.length-1])<2500,'loop boundary');

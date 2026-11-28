@@ -32,7 +32,6 @@ function ambience(kind){
   return soundSamples.get(kind);
 }
 const instruments={
-  handpan:{base:220,notes:[220,293.665,349.228,440],recordedNotes:true,onsets:[0,.19,.43,.65],weights:[1,.75,.85,.78],attack:.002,release:1.2,gain:.78},
   keys:{base:261.63,notes:[196,246.94,293.66],spacing:.35,attack:.018,release:.4,gain:.75},
   bells:{base:392,notes:[392,523.25],spacing:.9,attack:.045,release:.8,gain:.8}
 };
@@ -51,32 +50,25 @@ function pcmAt(sample,pos){
 // Align the loop to the instrument's pitch and blend its edges so the
 // resonance is continuous, including on long breaths and holds.
 function strike(sample,note,settings,attack){
-  // The handpan bank contains one equal-length recording per note, in pitch
-  // order. Playing each at native speed preserves the shell's resonances.
-  const length=settings.recordedNotes?sample.length/settings.notes.length:sample.length;
-  const offset=settings.recordedNotes?settings.notes.indexOf(note)*length:0;
-  const pitch=settings.recordedNotes?note:settings.base;
-  const ratio=note/pitch;
-  const join=settings.recordedNotes?Math.round(.48*audioHz):Math.floor(length*.36);
-  const wavelength=audioHz/pitch;
-  const loopLength=settings.recordedNotes ? .17*audioHz : length*.16;
-  const period=Math.round(loopLength/wavelength)*wavelength;
+  const ratio=note/settings.base;
+  const join=Math.floor(sample.length*.36);
+  const wavelength=audioHz/settings.base;
+  const period=Math.round(sample.length*.16/wavelength)*wavelength;
   const blend=period*.28;
   return age=>{
     const raw=age*ratio;
     const pos=raw<join?raw:join-period+(raw-join)%period;
-    let value=pcmAt(sample,offset+pos);
+    let value=pcmAt(sample,pos);
     if(pos>join-blend){
       const mix=smoothGain((pos-join+blend)/blend);
-      value+=(pcmAt(sample,offset+pos-period)-value)*mix;
+      value+=(pcmAt(sample,pos-period)-value)*mix;
     }
     return value*smoothGain(age/attack);
   };
 }
-// Fit recorded bead motion to the pacer without speeding up or pitching down
-// individual impacts. Overlap short, original-speed excerpts at nearby matching
-// waveforms. The first and last excerpts stay anchored to the tilt and release.
-function fitRainstick(sample,count){
+// Fit a recorded gesture to one breath phase while preserving the pitch of
+// its small transients. Blend original-speed grains at nearby matching waves.
+function fitRecording(sample,count){
   const output=new Float64Array(count);
   const grain=Math.min(sample.length,count,Math.round(.24*audioHz));
   const sourceLength=Math.min(sample.length,Math.max(grain,Math.round(count*3)));
@@ -112,7 +104,7 @@ function fitRainstick(sample,count){
   }
   return output;
 }
-function rainstick(sample,phase,count,result){
+function rainstick(sample,phase,count){
   const inhale=phase.name==='Inhale',hold=phase.name.startsWith('Hold');
   // Lower the whole recorded rattle by three semitones for exhale. Fit that
   // recording to the requested phase separately so pitch never dictates pace.
@@ -125,7 +117,7 @@ function rainstick(sample,phase,count,result){
       source[i]=sample[index]+fraction*(sample[Math.min(index+1,sample.length-1)]-sample[index]);
     }
   }
-  const audio=fitRainstick(source,count);
+  const audio=fitRecording(source,count);
   const attack=Math.max(1,Math.min(count*.1,.012*audioHz));
   let filtered=0;
   for(let i=0;i<count;i++){
@@ -137,13 +129,36 @@ function rainstick(sample,phase,count,result){
     // The shared phase handoff mixes the outgoing beads into the next tilt.
     // Leave the recorded decay intact here to avoid fading the tail twice.
     const gain=(hold?.72:inhale?1.15:1.48)*smoothGain(i/attack);
-    result.push(Math.round(filtered*gain)||0);
+    audio[i]=Math.round(filtered*gain)||0;
   }
+  return audio;
+}
+function guidanceRecording(voice){
+  return voice==='shorewash'?'ocean':voice;
+}
+function shoreWash(sample,phase,count){
+  const inhale=phase.name==='Inhale',hold=phase.name.startsWith('Hold');
+  // In Luftrum's recording the wave at 12s breaks near 14s. Follow it up
+  // the beach and back down, keeping the stone and water sounds in forward time.
+  const from=hold?24:inhale?12.25:14.05;
+  const to=hold?25.6:inhale?14.05:15.65;
+  const audio=fitRecording(sample.slice(Math.round(from*audioHz),Math.round(to*audioHz)),count);
+  const attack=Math.max(1,Math.min(.035*audioHz,count*.12));
+  let water=0;
+  for(let i=0;i<count;i++){
+    const motion=smoothGain(i/Math.max(1,count-1));
+    // Round off the incoming swell, then reveal the brighter, grainy wash
+    // of the retreat. Keep some water audible beneath the next phase.
+    water+=(inhale?.35:.82)*(audio[i]-water);
+    const level=hold?.72:inhale?.72+.38*motion:1.06-.18*motion;
+    audio[i]=water*level*smoothGain(i/attack);
+  }
+  return audio;
 }
 function cycle(pattern,voice='bells'){
   const settings=instruments[voice];
-  if(!settings && voice!=='rainstick')throw Error('Unknown guidance tone: '+voice);
-  const sample=ambience(voice), parts=phases(pattern);
+  if(!settings && voice!=='rainstick' && voice!=='shorewash')throw Error('Unknown guidance tone: '+voice);
+  const sample=ambience(guidanceRecording(voice)), parts=phases(pattern);
   const duration=parts.reduce((sum,p)=>sum+p.seconds,0);
   const mix=new Float64Array(Math.round(duration*audioHz));
   let elapsed=0,end=0;
@@ -156,27 +171,24 @@ function cycle(pattern,voice='bells'){
     // so an old cue never plays across two phase changes.
     const release=Math.max(1,Math.round(Math.min(settings?settings.release:.45,
       phase.seconds*.42,nextPhase.seconds*.50)*audioHz));
-    if(voice==='rainstick'){
-      const tilt=[];
-      rainstick(sample,phase,count+release,tilt);
-      for(let i=0;i<tilt.length;i++){
+    if(!settings){
+      const gesture=voice==='shorewash'?shoreWash(sample,phase,count+release):rainstick(sample,phase,count+release);
+      for(let i=0;i<gesture.length;i++){
         const gain=i<count?1:smoothGain((count+release-1-i)/release);
-        mix[(start+i)%mix.length]+=tilt[i]*gain;
+        mix[(start+i)%mix.length]+=gesture[i]*gain;
       }
       continue;
     }
     const notes=phase.name==='Inhale'?settings.notes:phase.name==='Exhale'?settings.notes.slice().reverse():[settings.base];
     const spacing=Math.min(phase.seconds/(notes.length+.5),
       Math.max(settings.spacing||0,phase.seconds*.52/Math.max(1,notes.length-1)));
-    const onsets=notes.map((_,k)=>Math.round(settings.onsets?settings.onsets[k]*count:k*spacing*audioHz));
+    const onsets=notes.map((_,k)=>Math.round(k*spacing*audioHz));
     for(const [k,note] of notes.entries()){
       const onset=onsets[k], last=k===notes.length-1;
       const body=(last?count:onsets[k+1])-onset;
-      // Short overlaps between finger strikes keep the quiet high note clear.
-      const internalTail=settings.recordedNotes?Math.min(body*.65,.18*audioHz):body*.65;
-      const tail=last?release:Math.min(release,Math.max(1,Math.round(internalTail)));
+      const tail=last?release:Math.min(release,Math.max(1,Math.round(body*.65)));
       const render=strike(sample,note,settings,Math.max(1,Math.min(settings.attack*audioHz,body/6)));
-      const gain=settings.gain*(settings.weights?settings.weights[k]:1);
+      const gain=settings.gain;
       for(let age=0;age<body+tail;age++){
         // A slight decay through the body leaves the ringing note audible
         // at the handoff; its final fade happens under the incoming attack.
@@ -308,4 +320,4 @@ function playbackGain(i,count){
   if(i>=attack && i<count-release)return 1;
   return smoothGain(i/attack)*smoothGain((count-1-i)/release);
 }
-if(typeof module!=='undefined') module.exports={playbackGain,cycle,ambience,audioHz,breathPosition,phaseAt,parseHR,plan,analyze,compare};
+if(typeof module!=='undefined') module.exports={guidanceRecording,playbackGain,cycle,ambience,audioHz,breathPosition,phaseAt,parseHR,plan,analyze,compare};

@@ -35,6 +35,7 @@ final class SessionTests: XCTestCase {
 
     @MainActor func testCalibrationKeepsOriginalPackets() throws {
         let session=Session()
+        session.tone="shorewash"
         let before=Set(session.files)
         session.start(calibration:true,pattern:[4,0,6,0],minutes:1)
         XCTAssertTrue(session.active,session.error)

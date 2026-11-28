@@ -2,7 +2,8 @@ import SwiftUI
 
 @main struct ResonanceApp: App {
     init() {
-        if UserDefaults.standard.string(forKey:"tone") == "flute" {
+        if let savedTone = UserDefaults.standard.string(forKey:"tone"),
+           !["bells","keys","rainstick","shorewash"].contains(savedTone) {
             UserDefaults.standard.set("bells",forKey:"tone")
         }
     }
@@ -51,7 +52,7 @@ struct PracticeView: View {
                             }.accessibilityValue(Text("\(minutes) minutes"))
                         }
                         Button(calibrating ? "Start calibration" : "Start practice") {start(calibrating)}
-                        Text(tone == "rainstick" ? "Breathe in as the rainstick grows brighter. Breathe out as it grows softer and lower." : "Breathe in with the rising tone and out with the falling tone. Holds have a steady tone.")
+                        Text(guidanceDescription)
                     }
                 }
                 .listRowBackground(theme.pacer)
@@ -69,7 +70,7 @@ struct PracticeView: View {
                 if !session.active {
                     Section("Sound") {
                         Picker("Guidance tone",selection:$tone) {
-                            Text("Soft bells").tag("bells"); Text("Handpan").tag("handpan"); Text("Warm keys").tag("keys")
+                            Text("Soft bells").tag("bells"); Text("Shore wash").tag("shorewash"); Text("Warm keys").tag("keys")
                             Text("Rainstick").tag("rainstick")
                         }
                         Picker("Background loop",selection:$background) {
@@ -159,6 +160,13 @@ struct PracticeView: View {
         }
         .tint(theme.accent)
         .preferredColorScheme(theme.isDark ? .dark : .light)
+    }
+    private var guidanceDescription: String {
+        switch tone {
+        case "shorewash": return "Breathe in as the wave rolls up the shore. Breathe out as the water recedes."
+        case "rainstick": return "Breathe in as the rainstick grows brighter. Breathe out as it grows softer and lower."
+        default: return "Breathe in with the rising tone and out with the falling tone. Holds have a steady tone."
+        }
     }
     private func start(_ calibration: Bool, rates: [Double]? = nil, preview: Bool = false) {
         comparison=""; suggested=nil; retest=[]

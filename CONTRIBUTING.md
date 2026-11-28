@@ -8,7 +8,7 @@ Contributions are distributed under the project's MIT license.
 
 ## Guidance sound quality
 
-A cue named for an instrument should sound recognisably like someone playing it. Prefer a licensed recording of the real instrument. Preserve the details that identify it, such as the finger strike and ringing steel of a handpan. A generic MIDI-style imitation falls short even if every note and transition is timed correctly.
+A cue named for an instrument should sound recognisably like someone playing it. Prefer a licensed recording of the real instrument. Preserve the details that identify it, such as the mallet strike and ringing tail of a bell. A generic MIDI-style imitation falls short even if every note and transition is timed correctly.
 
 Before shipping a new or revised instrument, listen to two complete breaths with the background off. Compare the cue with a recording of the instrument, listen for an unbroken handoff in both directions, and check that you can tell inhale from exhale with your eyes closed. If a designed sound works well on its own terms, give it a name that describes what you hear.
 

@@ -80,11 +80,11 @@ async function main(){
       await page.evaluate(()=>window.emitHeart([16,67,0,4,128,3]));
       assert.equal(await page.textContent('#signal'),'Connected · 67 bpm');
       assert.equal(await page.inputValue('#tone'),'bells');
-      await page.evaluate(()=>localStorage.setItem('resonance.tone','flute'));
+      await page.evaluate(()=>localStorage.setItem('resonance.tone','handpan'));
       await page.reload();
       assert.equal(await page.inputValue('#tone'),'bells');
       assert.equal(await page.evaluate(()=>localStorage.getItem('resonance.tone')),'bells');
-      assert.equal(await page.locator('#tone option[value=flute]').count(),0);
+      assert.equal(await page.locator('#tone option[value=flute], #tone option[value=handpan]').count(),0);
       assert.deepEqual(await Promise.all(['#inhale','#exhale'].map(id=>page.inputValue(id))),['4','6']);
       const duration=page.locator('#minutes');
       await duration.focus();await duration.press('End');
@@ -127,8 +127,16 @@ async function main(){
         return [track.getInt16(44+2*last,true),Math.trunc(run.sound.level*bed[last%bed.length])];
       });
       assert.equal(partialTilt[0],partialTilt[1]);
-      await page.selectOption('#tone','handpan');
-      await page.waitForFunction(()=>run && run.preview && !player.paused && run.sound.tone==='handpan');
+      await page.selectOption('#tone','shorewash');
+      await page.waitForFunction(()=>run && run.preview && !player.paused && run.sound.tone==='shorewash');
+      await page.selectOption('#bed','off');
+      await page.waitForFunction(()=>run && run.preview && !player.paused && run.sound.background==='off');
+      const shoreSolo=await page.evaluate(async()=>{
+        const pcm=cycle(run.stages[0].pattern,'shorewash');
+        const wav=new DataView(await (await fetch(player.src)).arrayBuffer());
+        return pcm.every((s,i)=>wav.getInt16(44+2*i,true)===Math.trunc(s*playbackGain(i,pcm.length)));
+      });
+      assert.equal(shoreSolo,true,'Shore wash plays a paced cue with the background off');
       await page.selectOption('#tone','bells');
       await page.click('#stop');
       assert.equal(await page.locator('#history, #buzz').count(),0);
