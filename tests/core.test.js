@@ -24,6 +24,8 @@ assert.strictEqual(JSON.stringify(packets),raw);
 const trial=(rate,amp,concentration)=>({rate,analysis:{eligible:true,amplitude:amp,concentration,coverage:0.99},outcome:'completed'});
 const rec={started:'2026-01-01T10:00:00Z',ratings:{6:4,5:4},stages:[trial(6,10,0.8),trial(5,7,0.6)]};
 assert(!compare([rec,rec]).rate);
+assert.deepStrictEqual(compare([rec]).retest,[5,6]);
+assert.strictEqual(plan([5,6]).reduce((total,s)=>total+s.seconds,0),540);
 assert.strictEqual(compare([rec,{...rec,started:'2026-01-02T10:00:00Z'}]).rate,6);
 assert(!compare([{...rec,ratings:{}}]).rate);
 const exportFixture=JSON.parse(JSON.stringify({schema:1,stages:[{rawPackets:packets,analysis:a}]}));

@@ -69,9 +69,10 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         row["payloadHex"] = bytes.map {String(format:"%02x",$0)}.joined()
         packets.append(row)
     }
-    func start(calibration: Bool, pattern: [Double], minutes: Int) {
+    func start(calibration: Bool, pattern: [Double], minutes: Int, rates: [Double]? = nil) {
         guard !active else {return}
-        stages = calibration ? (core.call("plan", [])?.toArray() as? [Row] ?? []) : [["name":"Practice","seconds":minutes*60,"pattern":pattern]]
+        let arguments: [Any] = rates.map { [$0] } ?? []
+        stages = calibration ? (core.call("plan", arguments)?.toArray() as? [Row] ?? []) : [["name":"Practice","seconds":minutes*60,"pattern":pattern]]
         guard !stages.isEmpty else {error="Could not load calibration";return}
         started=Date(); id=UUID(); index=0; logs=[]; ratings=[:]; results=""; error=""
         active=true; paused=false

@@ -16,6 +16,7 @@ struct PracticeView: View {
     @State private var notes = ""
     @State private var comparison = ""
     @State private var suggested: Double?
+    @State private var retest: [Double] = []
     var body: some View {
         NavigationStack {
             List {
@@ -78,8 +79,12 @@ struct PracticeView: View {
                             let report=session.core.call("compare",[history])?.toDictionary()
                             comparison=report?["text"] as? String ?? "Unable to compare"
                             suggested=report?["rate"] as? Double
+                            retest=report?["retest"] as? [Double] ?? []
                         }
                         if !comparison.isEmpty { Text(comparison) }
+                        if !retest.isEmpty {
+                            Button("Repeat promising rates in reverse order") { start(true, rates:retest) }
+                        }
                         if let suggested {
                             Button("Save suggested daily pattern") {
                                 inhale=(300/suggested).rounded()/10;exhale=inhale;holdIn=0;holdOut=0
@@ -94,10 +99,10 @@ struct PracticeView: View {
             }.navigationTitle("Resonance")
         }
     }
-    private func start(_ calibration: Bool) {
-        comparison=""; suggested=nil
+    private func start(_ calibration: Bool, rates: [Double]? = nil) {
+        comparison=""; suggested=nil; retest=[]
         session.haptics=haptics; session.notes=notes
-        session.start(calibration:calibration,pattern:[inhale,holdIn,exhale,holdOut],minutes:minutes)
+        session.start(calibration:calibration,pattern:[inhale,holdIn,exhale,holdOut],minutes:minutes,rates:rates)
     }
     private func duration(_ name:String,_ value:Binding<Double>,_ range:ClosedRange<Double>) -> some View {
         Stepper("\(name) · \(value.wrappedValue,specifier:"%.1f") s",value:value,in:range,step:0.1)

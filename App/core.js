@@ -103,6 +103,17 @@ function analyze(packets, seconds, rate) {
   }
   return {...quality,eligible:variance>1e-8 && total>0,amplitude:fit(rate/60).amplitude,concentration:total?target/total:0};
 }
+function retest(history) {
+  const latest=history.find(s=>s.stages.some(t=>t.rate));
+  if(!latest) return [];
+  const eligible=latest.stages.filter(s=>s.analysis && s.analysis.eligible && latest.ratings[String(s.rate)]>=3);
+  if(eligible.length<2) return [];
+  // Repeat the leaders on both measures, up to three candidates when they disagree.
+  const amplitude=[...eligible].sort((a,b)=>b.analysis.amplitude-a.analysis.amplitude);
+  const spectral=[...eligible].sort((a,b)=>b.analysis.concentration-a.analysis.concentration);
+  const rates=new Set([amplitude[0].rate,spectral[0].rate,amplitude[1].rate]);
+  return latest.stages.filter(s=>rates.has(s.rate)).map(s=>s.rate).reverse();
+}
 function compare(history) {
   const days=new Map(), lines=[];
   for(const session of history) {
@@ -130,6 +141,6 @@ function compare(history) {
   const half=rate?(30/rate).toFixed(1):null;
   const summary=rate?'Try '+half+' seconds in, '+half+' seconds out. Tentative training pace among the comfortable rates compared.':
     'No clear training pace yet. Compare at least two comfortable rates on two different days.';
-  return {rate,text:[summary,...lines].join('\n')};
+  return {rate,retest:retest(history),text:[summary,...lines].join('\n')};
 }
 if(typeof module!=='undefined') module.exports={cycle,phaseAt,parseHR,plan,analyze,compare};

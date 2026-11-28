@@ -29,6 +29,8 @@ Calibration starts with one minute settling and two minutes breathing normally. 
 
 ## Architecture and evidence
 
+After reviewing a calibration, use the repeat button on another day. It repeats two or three promising comfortable rates in reverse presentation order, with the same settling, baseline and rest periods. This helps check whether the first day's result depends on which rate came first.
+
 SwiftUI, AVAudioPlayer with an AVAudioSession playback category, Core Bluetooth central mode, and a bundled JavaScriptCore module shared with the development tests. Audio is pre-rendered per stage; screen refresh timers only drive the optional visual and haptic cues. Polar documents RR support on H10. Its SDK would also provide ECG and acceleration; this prototype needs only standard Heart Rate Service notifications (180D/2A37). The phone connects natively.
 
 - [Polar SDK 9.0.0, checked 28 November 2026](https://github.com/polarofficial/polar-ble-sdk/releases/tag/9.0.0)
