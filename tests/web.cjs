@@ -216,6 +216,7 @@ async function main(){
       });
       assert.equal(shoreSolo,true,'Shore wash plays a paced cue with the background off');
       await page.selectOption('#tone','bells');
+      await page.waitForFunction(()=>run?.sound.tone==='bells' && player.currentTime>0);
       await page.click('#stop');
       await page.selectOption('#bed','rain');
       assert.equal(await page.locator('#history, #buzz').count(),0);
@@ -226,13 +227,15 @@ async function main(){
         const play=playPracticeEndCue;
         playPracticeEndCue=()=>{window.endCues++;play();};
       });
+      // Let a short, valid breath run all the way through the media pipeline.
+      // Seeking into the last audio buffer raced playback startup on macOS.
+      await page.fill('#inhale','0.5');await page.fill('#exhale','0.5');
       await page.click('#audition');
-      await page.waitForFunction(()=>run?.preview && !player.paused && player.duration>0);
-      await page.evaluate(()=>{player.currentTime=player.duration-.15;});
-      await page.waitForFunction(()=>!run);
-      assert.equal(await page.textContent('#phase'),'Preview complete');
+      await page.getByRole('heading',{name:'Preview complete',exact:true}).waitFor();
+      assert.equal(await page.evaluate(()=>run),null);
       assert.equal(await page.evaluate(()=>document.activeElement.id),'audition');
       assert.equal(await page.evaluate(()=>window.endCues),0,'preview has no end sound');
+      await page.fill('#inhale','4');await page.fill('#exhale','6');
       await page.click('#start');
       assert.deepEqual(await page.evaluate(()=>window.spoken),[]);
       assert.equal(await page.textContent('#stop'),'Stop');
@@ -279,9 +282,11 @@ async function main(){
       await page.click('#pause'); await page.waitForFunction(()=>!player.paused);
       await page.click('#stop');
       assert.equal(await page.evaluate(()=>window.endCues),0,'manual stop has no end sound');
-      await page.click('#start');await page.waitForFunction(()=>run && !player.paused && player.duration>0);
-      await page.evaluate(()=>{player.currentTime=player.duration-.15;});
+      await page.click('#start');await page.waitForFunction(()=>run && !player.paused && player.currentTime>0);
+      // Accelerate the one-minute practice without seeking across its final samples.
+      await page.evaluate(()=>{player.playbackRate=8;});
       await page.waitForFunction(()=>!run);
+      await page.evaluate(()=>{player.playbackRate=1;});
       assert.equal(await page.textContent('#phase'),'Practice complete');
       assert.equal(await page.evaluate(()=>window.endCues),1,'a completed practice triggers the opted-in cue');
       assert.equal(await page.evaluate(async()=>{
