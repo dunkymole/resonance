@@ -38,6 +38,12 @@ struct PracticeView: View {
                         if session.rateKey != nil {Button("Skip this rate") {session.advance("skipped")}}
                         Button(session.isPreview ? "Stop preview" : "Stop and save", role:.destructive) {session.advance("stopped",stop:true)}
                     } else {
+                        if !calibrating {
+                            LabeledContent("Session duration", value:"\(minutes) min")
+                            Slider(value:Binding(get:{Double(minutes)},set:{minutes=Int($0.rounded())}),in:1...60,step:1) {
+                                Text("Session duration")
+                            }.accessibilityValue(Text("\(minutes) minutes"))
+                        }
                         Button(calibrating ? "Start calibration" : "Start practice") {start(calibrating)}
                         Text("Breathe in with the rising tone and out with the falling tone. Holds have a steady tone.")
                     }
@@ -64,7 +70,6 @@ struct PracticeView: View {
                             duration("Hold after inhale", $holdIn, 0...10)
                             duration("Exhale", $exhale, 0.5...15)
                             duration("Hold after exhale", $holdOut, 0...10)
-                            Stepper("\(minutes) minutes",value:$minutes,in:1...30)
                         }
                         Toggle("Visual cues",isOn:$visual)
                         Toggle("Haptic cues while unlocked",isOn:$haptics)

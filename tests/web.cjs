@@ -42,6 +42,12 @@ async function main(){
       assert.equal(await page.evaluate(()=>window.chooserCalls),0);
       assert.equal(await page.inputValue('#tone'),'bells');
       assert.deepEqual(await Promise.all(['#inhale','#exhale'].map(id=>page.inputValue(id))),['4','6']);
+      const duration=page.locator('#minutes');
+      await duration.focus();await duration.press('End');
+      assert.equal(await page.textContent('#durationValue'),'60 min');
+      await page.reload();assert.equal(await duration.inputValue(),'60');
+      await duration.focus();await duration.press('Home');
+      assert.equal(await page.textContent('#durationValue'),'1 min');
       await page.selectOption('#bed','off');
       await page.click('#audition');await page.waitForFunction(()=>!player.paused && run.preview);
       const exactSolo=await page.evaluate(async()=>{
@@ -70,6 +76,7 @@ async function main(){
       assert.equal(data.sound.tone,'bells');assert.equal(data.sound.background,'rain');
       assert.equal(await page.locator('#calibrationProgress').isVisible(),false);
       await page.click('#calibration');assert(await page.locator('#calibrationProgress').isVisible());
+      assert.equal(await duration.isVisible(),false);
       assert.equal(await page.locator('#review').isVisible(),false);await page.click('#start');
       await page.evaluate(()=>{player.currentTime=182;});
       await page.waitForFunction(()=>stageIndex===2);

@@ -3,3 +3,5 @@
 .learn{margin:10px auto 0;max-width:48ch}.learn summary{cursor:pointer;text-decoration:underline;text-underline-offset:.2em}.learn[open]{text-align:left}.learn a{color:#e1edc8}
 
 .feedback:has(#ratings:is(:empty,[hidden])):has(#message:empty){display:none}
+
+#practiceDuration{max-width:19rem;margin:1rem auto;text-align:left}#durationValue{float:right;font-variant-numeric:tabular-nums}#practiceDuration input{display:block;width:100%;margin:.5rem 0;accent-color:#28645f}

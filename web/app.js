@@ -71,7 +71,7 @@ function announce(text){
 }
 function modeView(next){
   mode=next;const cal=mode==='Calibration';
-  el('calibrationProgress').hidden=!cal;el('ratings').hidden=!cal;el('settings').hidden=cal;
+  el('calibrationProgress').hidden=!cal;el('ratings').hidden=!cal;el('settings').hidden=cal;el('practiceDuration').hidden=cal || !!run;
   el('guide').textContent=cal?'21 minutes · Settle, breathe normally, then compare five rates. The H10 measures heartbeats; the pacer sets the breathing target.':'Breathe in as the tone rises. Breathe out as it falls.';
   el('start').textContent='Start '+mode.toLowerCase();
   for(const id of ['practice','calibration'])el(id).setAttribute('aria-pressed',String(id===mode.toLowerCase()));
@@ -79,6 +79,7 @@ function modeView(next){
 }
 function controls(){
   el('review').disabled=!!run;
+  el('practiceDuration').hidden=!!run || mode==='Calibration';
   el('audition').disabled=!!run;
   for(const id of ['tone','bed','level'])el(id).disabled=!!run&&!run.preview;
   for(const id of ['practice','calibration','start','repeat','savePace'])el(id).disabled=!!run;
@@ -250,6 +251,14 @@ el('savePace').onclick=()=>{for(const id of ['inhale','exhale'])el(id).value=(30
 el('repeat').onclick=()=>{modeView('Calibration');start(repeatRates);};
 function savePrefs(){try{localStorage.setItem('resonance.pattern',JSON.stringify(fields.map(id=>el(id).value)));}catch{message('Pattern storage unavailable.');}}
 try{const values=JSON.parse(localStorage.getItem('resonance.pattern'));if(Array.isArray(values)&&values.length===5)fields.forEach((id,i)=>el(id).value=values[i]);}catch{}
+function showDuration(){
+  const minutes=el('minutes').value;
+  el('durationValue').textContent=minutes+' min';
+  el('minutes').setAttribute('aria-valuetext',minutes+(minutes==='1'?' minute':' minutes'));
+}
+showDuration();
+el('minutes').oninput=showDuration;
+el('minutes').onchange=()=>{showDuration();savePrefs();};
 el('settings').onchange=()=>{if(el('settings').checkValidity())savePrefs();};
 player.ontimeupdate=tick;setInterval(tick,160);loadHistory().catch(e=>message('Local history unavailable. '+e.message));
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>message('Offline installation unavailable. '+e.message));
