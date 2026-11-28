@@ -99,7 +99,7 @@ async function main(){
       const exactSolo=await page.evaluate(async()=>{
         const body=new DataView(await (await fetch(player.src)).arrayBuffer());
         const expected=cycle(run.stages[0].pattern,'bells');
-        return expected.every((s,i)=>body.getInt16(44+2*i,true)===s);
+        return expected.every((s,i)=>body.getInt16(44+2*i,true)===Math.trunc(s*playbackGain(i,expected.length)));
       });
       assert.equal(exactSolo,true,'solo WAV must contain only the selected instrument');
       await page.click('#stop');
@@ -111,6 +111,22 @@ async function main(){
       await page.selectOption('#tone','keys');await page.waitForFunction(()=>run && run.preview && !player.paused && run.sound.tone==='keys');
       await page.selectOption('#tone','rainstick');
       await page.waitForFunction(()=>run && run.preview && !player.paused && run.sound.tone==='rainstick');
+      // A timed session can finish partway through a tilt. The cue should
+      // settle to zero at that sample while the background retains its level.
+      const partialTilt=await page.evaluate(async()=>{
+        const stage={pattern:[4,0,6,0],seconds:12.25};
+        const track=new DataView(await wave([stage]).arrayBuffer());
+        const last=Math.round(stage.seconds*audioHz)-1, bed=ambience(run.sound.background);
+        const cue=cycle(stage.pattern,'rainstick');
+        for(const boundary of [4,10]){
+          for(let i=boundary*audioHz-480;i<boundary*audioHz+480;i++){
+            const expected=Math.trunc(cue[i%cue.length]+run.sound.level*bed[i%bed.length]);
+            if(track.getInt16(44+2*i,true)!==expected)throw Error('Unexpected fade at breath transition');
+          }
+        }
+        return [track.getInt16(44+2*last,true),Math.trunc(run.sound.level*bed[last%bed.length])];
+      });
+      assert.equal(partialTilt[0],partialTilt[1]);
       await page.selectOption('#tone','handpan');
       await page.waitForFunction(()=>run && run.preview && !player.paused && run.sound.tone==='handpan');
       await page.selectOption('#tone','bells');

@@ -102,10 +102,8 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         isPreview = preview
         if preview { stages = [["name":"Preview","seconds":pattern.reduce(0,+),"pattern":pattern]] }
         guard let bed=core.recording(background) else {error="Could not load soundscape";return}
-        if tone != "rainstick" {
-            guard let instrument=core.recording(tone) else {error="Could not load guidance tone";return}
-            _ = core.call("installSound",[tone,instrument])
-        }
+        guard let instrument=core.recording(tone) else {error="Could not load guidance tone";return}
+        _ = core.call("installSound",[tone,instrument])
         ambienceSamples=bed; bedOffset=0
         practiceTrace.reset(duration:!calibration && !preview ? Double(minutes*60) : 0)
         started=Date(); id=UUID(); index=0; logs=[]; ratings=[:]; results=""; error=""

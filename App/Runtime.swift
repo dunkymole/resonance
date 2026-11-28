@@ -97,8 +97,19 @@ func wave(_ cue: [Int16], bed: [Int16], volume: Double, seconds: Double, offset:
     number(16,4); number(1,2); number(1,2); number(12000,4); number(24000,4); number(2,2); number(16,2)
     data.append(Data("data".utf8)); number(count*2,4)
     var samples = [Int16](repeating:0,count:count)
+    // 25 ms in and 180 ms out at the stage edges only, matching playbackGain.
+    let attack = 300, release = 2160
+    func smooth(_ x: Double) -> Double {
+        let t=min(1,max(0,x))
+        return t*t*(3-2*t)
+    }
     for i in 0..<count {
-        samples[i] = Int16(clamping:Int(cue[i % cue.count]) + Int(volume * Double(bed[(i+offset) % bed.count]))).littleEndian
+        var guidance = Int(cue[i % cue.count])
+        if i < attack || i >= count - release {
+            let gain=smooth(Double(i)/Double(attack))*smooth(Double(count-1-i)/Double(release))
+            guidance = Int(Double(guidance)*gain)
+        }
+        samples[i] = Int16(clamping:guidance + Int(volume * Double(bed[(i+offset) % bed.count]))).littleEndian
     }
     samples.withUnsafeBytes { data.append(contentsOf:$0) }
     return data

@@ -47,98 +47,126 @@ function pcmAt(sample,pos){
   const index=Math.floor(pos);
   return sample[index]+(pos-index)*(sample[index+1]-sample[index]);
 }
-function strike(sample,note,settings,start,length,attack,release){
+// Keep the original attack, then sustain a section of the ringing sample.
+// Align the loop to the instrument's pitch and blend its edges so the
+// resonance is continuous, including on long breaths and holds.
+function strike(sample,note,settings,attack){
   const ratio=note/settings.base;
-  // Extend only the resonant body of a note when it would run out before
-  // its successor. Keep its recorded attack and final decay intact.
-  const join=Math.floor(sample.length*.38), period=Math.floor(sample.length*.19);
-  const blend=Math.floor(period*.28), extra=Math.max(0,length*ratio-sample.length);
-  const repeats=Math.ceil(extra/period);
-  return i=>{
-    const age=i-start;
-    if(age<0)return 0;
+  const join=Math.floor(sample.length*.36);
+  const wavelength=audioHz/settings.base;
+  const period=Math.round(sample.length*.16/wavelength)*wavelength;
+  const blend=period*.28;
+  return age=>{
     const raw=age*ratio;
-    let pos=raw;
-    if(repeats && raw>=join)pos-=Math.min(repeats,1+Math.floor((raw-join)/period))*period;
-    if(pos>=sample.length-1)return 0;
+    const pos=raw<join?raw:join-period+(raw-join)%period;
     let value=pcmAt(sample,pos);
-    if(repeats && raw<join+(repeats-1)*period && pos>=join-blend){
+    if(pos>join-blend){
       const mix=smoothGain((pos-join+blend)/blend);
       value+=(pcmAt(sample,pos-period)-value)*mix;
     }
-    const tail=(sample.length-1-pos)/ratio;
-    return value*smoothGain(age/attack)*smoothGain(tail/release);
+    return value*smoothGain(age/attack);
   };
 }
-// A tipped rainstick makes many brief impacts. Each excites the hollow
-// body and a shorter, brighter rattle; impact density thins as it empties.
-function rainstick(phase,count,result){
-  const inhale=phase.name==='Inhale', hold=phase.name.startsWith('Hold');
-  let seed=inhale?3919:hold?5723:2917;
-  function random(){
-    seed=(Math.imul(1664525,seed)+1013904223)>>>0;
-    return seed/4294967296;
+// Fit recorded bead motion to the pacer without speeding up or pitching down
+// individual impacts. Overlap short, original-speed excerpts at nearby matching
+// waveforms. The first and last excerpts stay anchored to the tilt and release.
+function fitRainstick(sample,count){
+  const output=new Float64Array(count);
+  const grain=Math.min(sample.length,count,Math.round(.24*audioHz));
+  const sourceLength=Math.min(sample.length,Math.max(grain,Math.round(count*3)));
+  if(count===grain || count===sourceLength){
+    for(let i=0;i<count;i++)output[i]=sample[i];
+    return output;
   }
-  const taps=new Float64Array(count);
-  for(let i=0;i<count;){
-    const x=i/count, direction=hold?.46:inhale?x:1-x;
-    const frequency=(700+1650*direction)*(.63+.72*random());
-    const strength=(hold?.65:1)*(.35+random()*.65);
-    const angle=2*Math.PI*frequency/audioHz;
-    // Small grains have a noisy attack and a quickly damped wooden ring.
-    const damping=.895+.061*random(), end=Math.min(count,i+130);
-    let amp=strength;
-    for(let j=i;j<end;j++){
-      const n=j-i;
-      taps[j]+=amp*(Math.sin(n*angle)+.47*Math.sin(n*angle*.57)+.42*(2*random()-1));
-      amp*=damping;
+  const steps=Math.ceil((count-grain)/(grain*.75));
+  let previousEnd=0;
+  for(let step=0;step<=steps;step++){
+    const fraction=step/steps, start=Math.round(fraction*(count-grain));
+    const overlap=previousEnd-start, target=Math.round(fraction*(sourceLength-grain));
+    let offset=target;
+    if(step>0 && step<steps){
+      let best=-Infinity;
+      const min=Math.max(0,target-90),max=Math.min(sourceLength-grain,target+90);
+      for(let candidate=min;candidate<=max;candidate+=3){
+        let dot=0,power=1;
+        for(let j=0;j<overlap;j+=8){
+          const value=sample[candidate+j];
+          dot+=value*output[start+j];power+=value*value;
+        }
+        const correlation=dot/Math.sqrt(power);
+        if(correlation>best){best=correlation;offset=candidate;}
+      }
     }
-    const rate=(hold?300:850)*(.17+.83*(1-x));
-    i+=Math.max(1,Math.round(-Math.log(1-random())*audioHz/rate));
+    for(let j=0;j<grain;j++){
+      const value=sample[offset+j];
+      const mix=j<overlap?smoothGain(j/overlap):1;
+      output[start+j]+=(value-output[start+j])*mix;
+    }
+    previousEnd=start+grain;
   }
-  const attack=Math.max(1,Math.min(count*.16,.12*audioHz));
-  const release=Math.max(1,Math.min(count*.45,1.65*audioHz));
+  return output;
+}
+function rainstick(sample,phase,count,result){
+  const audio=fitRainstick(sample,count);
+  const inhale=phase.name==='Inhale',hold=phase.name.startsWith('Hold');
+  const attack=Math.max(1,Math.min(count*.1,.012*audioHz));
+  let filtered=0;
   for(let i=0;i<count;i++){
-    const envelope=smoothGain(i/attack)*smoothGain((count-1-i)/release)*(1-.53*i/count);
-    result.push(Math.round(3300*Math.tanh(taps[i]*.8)*envelope)||0);
+    const x=i/Math.max(1,count-1);
+    // A subtle opening or closing of the high frequencies distinguishes the two tilts.
+    const brightness=hold?.66:inhale?.48+.47*x:.95-.47*x;
+    filtered+=brightness*(audio[i]-filtered);
+    // The shared phase handoff mixes the outgoing beads into the next tilt.
+    // Leave the recorded decay intact here to avoid fading the tail twice.
+    const gain=(hold?.72:1.3)*smoothGain(i/attack);
+    result.push(Math.round(filtered*gain)||0);
   }
 }
 function cycle(pattern,voice='bells'){
   const settings=instruments[voice];
   if(!settings && voice!=='rainstick')throw Error('Unknown guidance tone: '+voice);
-  const sample=settings?ambience(voice):null, result=[];
-  let endTime=0;
-  for(const phase of phases(pattern)){
-    endTime+=phase.seconds;
-    const count=Math.round(endTime*audioHz)-result.length;
-    if(voice==='rainstick'){rainstick(phase,count,result);continue;}
-    const notes=phase.name==='Inhale'?settings.notes:phase.name==='Exhale'?settings.notes.slice().reverse():[settings.base];
-    const spacing=settings.onsets?0:Math.min(phase.seconds/(notes.length+.5),
-      Math.max(settings.spacing,phase.seconds*.52/Math.max(1,notes.length-1)));
-    const attack=Math.min(settings.attack,phase.seconds/12)*audioHz;
-    const release=Math.min(settings.release,phase.seconds*.38)*audioHz;
-    const strikes=notes.map((note,k)=>{
-      const start=settings.onsets?Math.round(settings.onsets[k]*count):Math.round(k*spacing*audioHz);
-      const next=settings.onsets?settings.onsets[k+1]*count:start+spacing*audioHz;
-      const length=k===notes.length-1?count-start:Math.min(count-start,next-start+.4*audioHz);
-      if(settings.weights){
-        // Let adjacent handpan strikes share a short ringing tail. The final
-        // strike keeps its resonance under the release right to the boundary.
-        const overlap=Math.min(.72*audioHz,count*.14);
-        const end=k===notes.length-1?count:Math.min(count,next+overlap);
-        const render=strike(sample,note,settings,start,end-start+release,attack,release);
-        return i=>settings.weights[k]*render(i)*(end===count?1:smoothGain((end-i)/overlap));
+  const sample=ambience(voice), parts=phases(pattern);
+  const duration=parts.reduce((sum,p)=>sum+p.seconds,0);
+  const mix=new Float64Array(Math.round(duration*audioHz));
+  let elapsed=0,end=0;
+  for(const [index,phase] of parts.entries()){
+    const start=end;
+    elapsed+=phase.seconds;
+    end=Math.round(elapsed*audioHz);
+    const count=end-start, nextPhase=parts[(index+1)%parts.length];
+    // Carry the release into the following cue. Limit it for brief holds,
+    // so an old cue never plays across two phase changes.
+    const release=Math.max(1,Math.round(Math.min(settings?settings.release:.45,
+      phase.seconds*.42,nextPhase.seconds*.50)*audioHz));
+    if(voice==='rainstick'){
+      const tilt=[];
+      rainstick(sample,phase,count+release,tilt);
+      for(let i=0;i<tilt.length;i++){
+        const gain=i<count?1:smoothGain((count+release-1-i)/release);
+        mix[(start+i)%mix.length]+=tilt[i]*gain;
       }
-      return strike(sample,note,settings,start,length,attack,release);
-    });
-    for(let i=0;i<count;i++){
-      let value=0;
-      for(const render of strikes)value+=render(i);
-      const gain=settings.gain*smoothGain((count-1-i)/release);
-      result.push(Math.round(value*gain)||0);
+      continue;
+    }
+    const notes=phase.name==='Inhale'?settings.notes:phase.name==='Exhale'?settings.notes.slice().reverse():[settings.base];
+    const spacing=Math.min(phase.seconds/(notes.length+.5),
+      Math.max(settings.spacing||0,phase.seconds*.52/Math.max(1,notes.length-1)));
+    const onsets=notes.map((_,k)=>Math.round(settings.onsets?settings.onsets[k]*count:k*spacing*audioHz));
+    for(const [k,note] of notes.entries()){
+      const onset=onsets[k], last=k===notes.length-1;
+      const body=(last?count:onsets[k+1])-onset;
+      const tail=last?release:Math.min(release,Math.max(1,Math.round(body*.65)));
+      const render=strike(sample,note,settings,Math.max(1,Math.min(settings.attack*audioHz,body/6)));
+      const gain=settings.gain*(settings.weights?settings.weights[k]:1);
+      for(let age=0;age<body+tail;age++){
+        // A slight decay through the body leaves the ringing note audible
+        // at the handoff; its final fade happens under the incoming attack.
+        const decay=1-.25*smoothGain(age/body);
+        const fade=age<body?1:smoothGain((body+tail-1-age)/tail);
+        mix[(start+onset+age)%mix.length]+=gain*render(age)*decay*fade;
+      }
     }
   }
-  return result;
+  return Array.from(mix,Math.round);
 }
 function parseHR(bytes) {
   if (bytes.length<2) throw Error('Short heart-rate notification');
@@ -254,4 +282,10 @@ function compare(history) {
     'No clear training pace yet. Compare at least two comfortable rates on two different days.';
   return {rate,retest:retest(history),text:[summary,...lines].join('\n')};
 }
-if(typeof module!=='undefined') module.exports={cycle,ambience,audioHz,breathPosition,phaseAt,parseHR,plan,analyze,compare};
+// Only the outer edges of a playback stage fade. Repeated breaths retain their tails.
+function playbackGain(i,count){
+  const attack=audioHz*.025,release=audioHz*.18;
+  if(i>=attack && i<count-release)return 1;
+  return smoothGain(i/attack)*smoothGain((count-1-i)/release);
+}
+if(typeof module!=='undefined') module.exports={playbackGain,cycle,ambience,audioHz,breathPosition,phaseAt,parseHR,plan,analyze,compare};

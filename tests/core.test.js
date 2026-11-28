@@ -9,34 +9,48 @@ assert.throws(()=>cycle([1,0,1,0],'flute'),/Unknown guidance tone/);
 for(const voice of voices){
  const samples=cycle([2.1,0,3.2,0],voice);
  assert.strictEqual(samples.length,5.3*audioHz);
- assert(samples.every(n=>Math.abs(n)<16000));assert.strictEqual(samples[0],0);
- // Each retained voice must sound inside even the shortest supported phases,
- // and reach digital silence on both sides of every repeated-cycle seam.
- for(const pattern of [[.5,.1,.5,.1],[4,0,6,0],[15,10,15,10],[30/6.5,0,30/6.5,0]]){
+ assert(samples.every(n=>Math.abs(n)<16000));
+ for(const pattern of [[.5,.1,.5,.1],[4,0,6,0],[15,10,15,10],[4,0,6,.1],[30/6.5,0,30/6.5,0]]){
    const pcm=cycle(pattern,voice);
+   const at=i=>pcm[(i+pcm.length)%pcm.length];
+   const rms=(start,count)=>{
+     let power=0;
+     for(let i=0;i<count;i++)power+=at(start+i)**2;
+     return Math.sqrt(power/count);
+   };
    let total=0,start=0;
    for(const seconds of pattern.filter(Boolean)){
      total+=seconds;
-     const end=Math.round(total*audioHz);
-     assert.equal(pcm[start],0);assert.equal(pcm[end-1],0);
-     const energy=(a,b)=>Math.sqrt(pcm.slice(a,b).reduce((sum,v)=>sum+v*v,0)/(b-a));
-     assert(energy(start,end)>50,'audible '+voice);
-     const edge=Math.min(36,Math.floor((end-start)/30));
-     if(seconds>=4){
-       const ring=energy(end-Math.round(.75*audioHz),end-Math.round(.5*audioHz));
-       const fading=energy(end-Math.round(.30*audioHz),end-Math.round(.15*audioHz));
-       const tail=energy(end-Math.round(.05*audioHz),end-Math.round(.025*audioHz));
-       assert(ring>20 && fading>1 && tail<fading*.25,'measured release into boundary: '+voice);
+     const end=Math.round(total*audioHz), body=rms(start,end-start);
+     const edge=Math.round(audioHz*.025), tail=Math.min(end-start,Math.round(audioHz*.5));
+     assert(body>50,'audible '+voice);
+     for(const level of [rms(end-edge,edge),rms(end,edge),rms(end-tail,tail)]){
+       assert(level>Math.max(40,.075*body),'audible across the phase change: '+voice);
      }
-     assert(energy(start,start+edge)<.1*energy(start,end),'soft entry '+voice);
-     assert(energy(end-edge,end)<.1*energy(start,end),'soft release '+voice);
-     assert(Math.abs(pcm[start+1])+Math.abs(pcm[end-2])<=2,'smooth splice '+voice);
+     // Compare the single splice to neighbouring slopes in that very sound:
+     // a channel opening/closing abruptly creates a lone step at the seam.
+     let slopes=0;
+     for(let i=-edge;i<edge;i++)if(i!==0)slopes+=(at(end+i)-at(end+i-1))**2;
+     const typical=Math.sqrt(slopes/(2*edge-1));
+     assert(Math.abs(at(end)-at(end-1))<5*typical+2,'continuous waveform: '+voice);
      start=end;
    }
    assert.equal(pcm.length,Math.round(total*audioHz));
  }
 }
-// Check the audible direction of each rainstick tilt and the thinning shower.
+// A real tilt keeps its bead transients at their original pitch on short and
+// long phases alike. The first grain is always the untouched source motion,
+// apart from the cue's filter and level envelope.
+const rainSource=ambience('rainstick');
+for(const seconds of [.5,4,15]){
+ // The preceding brief hold has finished releasing before this observation.
+ const tilt=cycle([seconds,0,1,.1],'rainstick');
+ let dot=0,rawPower=0,renderedPower=0;
+ for(let i=Math.round(.045*audioHz);i<Math.round(.14*audioHz);i++){
+   dot+=rainSource[i]*tilt[i];rawPower+=rainSource[i]**2;renderedPower+=tilt[i]**2;
+ }
+ assert(dot/Math.sqrt(rawPower*renderedPower)>.6,'rainstick preserves the recorded onset at '+seconds+'s');
+}
 const rainstick=cycle([4,0,4,0],'rainstick');
 function grainWindow(start,end){
  let power=0,change=0;
@@ -46,11 +60,10 @@ function grainWindow(start,end){
  }
  return {rms:Math.sqrt(power/((end-start)*audioHz)),brightness:change/power};
 }
-for(const offset of [0,4]){
- const early=grainWindow(offset+.3,offset+1),late=grainWindow(offset+2.8,offset+3.5);
- assert(early.rms>late.rms*2,'rainstick settles as grains run out');
- assert(offset===0?late.brightness>early.brightness:early.brightness>late.brightness,'direction of tilt');
-}
+// Compare the two tilts at corresponding times so that variation in the
+// real recording cannot be mistaken for a change in cue direction.
+assert(grainWindow(4.3,4.8).brightness>grainWindow(.3,.8).brightness);
+assert(grainWindow(3.2,3.7).brightness>grainWindow(7.2,7.7).brightness);
 const handpan=cycle([4,0,4,0],'handpan'), pitches=[146.83,174.61,220,293.66];
 function prominentNote(start){
  const power=pitches.map(f=>{

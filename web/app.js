@@ -94,9 +94,12 @@ function wave(stages){
   const bed=ambience(run.sound.background),level=run.sound.level;
   let pos=0;
   for(const stage of stages){
-    const pcm=stage.pattern?cycle(stage.pattern,el('tone').value):[0];
+    const pcm=stage.pattern?cycle(stage.pattern,run.sound.tone):[0];
     const count=Math.round(stage.seconds*audioHz);
-    for(let i=0;i<count;i++,pos++)h.setInt16(44+2*pos,pcm[i%pcm.length]+level*bed[pos%bed.length],true);
+    for(let i=0;i<count;i++,pos++){
+      const gain=playbackGain(i,count);
+      h.setInt16(44+2*pos,pcm[i%pcm.length]*gain+level*bed[pos%bed.length],true);
+    }
   }
   return new Blob([bytes],{type:'audio/wav'});
 }
@@ -134,9 +137,8 @@ function finish(outcome){
   controls();ratings();if(record.mode==='Calibration' && !record.preview)storeCalibration(record);message(record.preview?'Preview ended.':'Session ended.');
 }
 const pendingSounds=new Map();
-function soundReady(kind){return kind==='rainstick' || soundSamples.has(kind);}
 function loadSound(kind){
-  if(soundReady(kind))return;
+  if(soundSamples.has(kind))return;
   if(!pendingSounds.has(kind)){
     const request=fetch('App/Sounds/'+kind+'.pcm').then(response=>{
       if(!response.ok)throw Error('Could not load '+kind);
@@ -149,7 +151,7 @@ function loadSound(kind){
 let startRequest=0;
 async function start(rates,preview=false){
   const request=++startRequest, selectedMode=mode, tone=el('tone').value, bed=el('bed').value;
-  if(!soundReady(tone) || !soundReady(bed)){
+  if(!soundSamples.has(tone) || !soundSamples.has(bed)){
     try{await Promise.all([loadSound(tone),loadSound(bed)]);}
     catch(e){if(request===startRequest)message('Sound unavailable. Try again. '+e.message);return;}
     if(request!==startRequest || mode!==selectedMode || tone!==el('tone').value || bed!==el('bed').value)return;

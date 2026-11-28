@@ -1,8 +1,8 @@
 'use strict';
-const fs=require('fs'), {cycle,ambience,audioHz}=require('../App/core');
+const fs=require('fs'), {cycle,ambience,audioHz,playbackGain}=require('../App/core');
 const pcm=cycle([4,0,6,0],process.argv[3]||'bells'),bed=ambience(process.argv[4]||'stream');
 const audio=Buffer.alloc(300*audioHz*2);
-for(let i=0;i<audio.length/2;i++)audio.writeInt16LE(Math.trunc(pcm[i%pcm.length]+.35*bed[i%bed.length]),2*i);
+for(let i=0;i<audio.length/2;i++)audio.writeInt16LE(Math.trunc(pcm[i%pcm.length]*playbackGain(i,audio.length/2)+.35*bed[i%bed.length]),2*i);
 const header=Buffer.alloc(44);
 header.write('RIFF');header.writeUInt32LE(36+audio.length,4);header.write('WAVEfmt ',8);
 header.writeUInt32LE(16,16);header.writeUInt16LE(1,20);header.writeUInt16LE(1,22);
