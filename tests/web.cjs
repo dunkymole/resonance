@@ -68,7 +68,9 @@ async function main(){
       assert.equal('notes' in data,false);
       assert.deepEqual(data.stages[0].rawPackets[0].rr,[1024,896]);assert.equal(data.stages[0].interrupted,true);
       assert.equal(data.sound.tone,'bells');assert.equal(data.sound.background,'rain');
-      await page.click('#calibration');await page.click('#start');
+      assert.equal(await page.locator('#calibrationProgress').isVisible(),false);
+      await page.click('#calibration');assert(await page.locator('#calibrationProgress').isVisible());
+      assert.equal(await page.locator('#review').isVisible(),false);await page.click('#start');
       await page.evaluate(()=>{player.currentTime=182;});
       await page.waitForFunction(()=>stageIndex===2);
       await page.click('#skip');await page.locator('#ratings select').selectOption('2');await page.click('#stop');
@@ -81,15 +83,11 @@ async function main(){
           await storeRecord({id,mode:'Calibration',started:day+'T12:00:00Z',localDay:day,ratings:{5:4,6:4},stages});
         }
       });
-      await page.selectOption('#slot1','c');await page.selectOption('#slot2','b');
-      assert(await page.locator('#review').isDisabled());
-      await page.selectOption('#slot1','a');await page.reload();
+      await page.click('#calibration');
+      assert.deepEqual(await page.evaluate(()=>selectedCalibrations().map(s=>s.localDay)),['2026-01-08','2026-01-01']);
       await page.click('#review');await page.click('#savePace');
-      assert.equal(await page.inputValue('#inhale'),'6.0');
-      await page.selectOption('#slot2','');await page.reload();
-      await page.waitForFunction(()=>document.querySelectorAll('.record').length===5);
-      assert(await page.locator('#review').isDisabled());
-      assert.equal(await page.inputValue('#slot1'),'a');
+      assert.equal(await page.locator('#calibrationProgress').isVisible(),false);
+      await page.reload();await page.waitForFunction(()=>document.querySelectorAll('.record').length===5);
       assert.equal(Number(await page.inputValue('#exhale')),6);
       assert.equal(await page.locator('.record').count(),5);
       assert.deepEqual(errors,[]);await context.close();

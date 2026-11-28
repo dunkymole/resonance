@@ -16,12 +16,16 @@ struct PracticeView: View {
     @AppStorage("tone") private var tone = "bells"
     @AppStorage("background") private var background = "stream"
     @AppStorage("backgroundLevel") private var backgroundLevel = 0.35
+    @State private var calibrating = false
     @State private var comparison = ""
     @State private var suggested: Double?
     @State private var retest: [Double] = []
     var body: some View {
         NavigationStack {
             List {
+                Picker("Session mode",selection:$calibrating) {
+                    Text("Practice").tag(false); Text("Calibration").tag(true)
+                }.pickerStyle(.segmented).disabled(session.active)
                 Section {
                     Text(session.title).font(.title2.bold())
                     if session.active {
@@ -34,7 +38,7 @@ struct PracticeView: View {
                         if session.rateKey != nil {Button("Skip this rate") {session.advance("skipped")}}
                         Button(session.isPreview ? "Stop preview" : "Stop and save", role:.destructive) {session.advance("stopped",stop:true)}
                     } else {
-                        Button("Start practice") {start(false)}
+                        Button(calibrating ? "Start calibration" : "Start practice") {start(calibrating)}
                         Text("Breathe in with the rising tone and out with the falling tone. Holds have a steady tone.")
                     }
                 }
@@ -54,16 +58,18 @@ struct PracticeView: View {
                         Slider(value:$backgroundLevel,in:0...1) {Text("Background volume")}
                         Button("Preview one breath") {start(false,preview:true)}
                     }
-                    Section("Daily pattern") {
-                        duration("Inhale", $inhale, 0.5...15)
-                        duration("Hold after inhale", $holdIn, 0...10)
-                        duration("Exhale", $exhale, 0.5...15)
-                        duration("Hold after exhale", $holdOut, 0...10)
-                        Stepper("\(minutes) minutes",value:$minutes,in:1...30)
+                    Section(calibrating ? "Guidance" : "Daily pattern") {
+                        if !calibrating {
+                            duration("Inhale", $inhale, 0.5...15)
+                            duration("Hold after inhale", $holdIn, 0...10)
+                            duration("Exhale", $exhale, 0.5...15)
+                            duration("Hold after exhale", $holdOut, 0...10)
+                            Stepper("\(minutes) minutes",value:$minutes,in:1...30)
+                        }
                         Toggle("Visual cues",isOn:$visual)
                         Toggle("Haptic cues while unlocked",isOn:$haptics)
                     }
-                    Section("Calibration") {
+                    Section {
                         DisclosureGroup("What is resonance breathing?") {
                             Text("Your heart usually speeds up a little as you breathe in and slows as you breathe out. At a particular slow pace, that rhythm can line up with the reflex that keeps blood pressure steady. The rise and fall in heart rate becomes more pronounced. This is called resonance.")
                             Text("For many people that pace is near six breaths a minute. Five seconds in and five seconds out is one example. Calibration helps you find a pace that feels comfortable and produces a repeatable response on your chest strap.")
@@ -71,12 +77,13 @@ struct PracticeView: View {
                             Link("How resonance works", destination: URL(string: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7578229/")!)
                             Link("Research on breathing and stress", destination: URL(string: "https://pubmed.ncbi.nlm.nih.gov/36624160/")!)
                         }
-                        Text("Estimate a comfortable training pace. The strap measures heartbeats. Actual breathing is unmeasured.")
-                        Text("21 minutes · settle, breathe normally, then try five rates. Rate comfort during each rest or after the session.")
-                        Button("Start calibration") {start(true)}
+                        if calibrating {
+                            Text("Estimate a comfortable training pace. The strap measures heartbeats. Actual breathing is unmeasured.")
+                            Text("21 minutes · settle, breathe normally, then try five rates. Rate comfort during each rest or after the session.")
+                        }
                     }
                 }
-                if !session.previousRates.isEmpty {
+                if calibrating && !session.previousRates.isEmpty {
                     Section("Comfort after each trial") {
                         ForEach(session.previousRates,id:\.self) {key in
                             Picker("\(key) breaths/min",selection:Binding(get:{session.ratings[key] ?? 0},set:{session.ratings[key]=$0; session.save()})) {
@@ -87,27 +94,29 @@ struct PracticeView: View {
                     }
                 }
                 if !session.active {
-                    Section("Results") {
-                        Button("Compare saved calibrations") {
-                            var history: [Row] = []
-                            for url in session.files {
-                                do {
-                                    let data=try Data(contentsOf:url)
-                                    if let row=try JSONSerialization.jsonObject(with:data) as? Row {history.append(row)}
-                                } catch {session.error="Could not read \(url.lastPathComponent)";return}
+                    if calibrating {
+                        Section("Results") {
+                            Button("Compare saved calibrations") {
+                                var history: [Row] = []
+                                for url in session.files {
+                                    do {
+                                        let data=try Data(contentsOf:url)
+                                        if let row=try JSONSerialization.jsonObject(with:data) as? Row {history.append(row)}
+                                    } catch {session.error="Could not read \(url.lastPathComponent)";return}
+                                }
+                                let report=session.core.call("compare",[history])?.toDictionary()
+                                comparison=report?["text"] as? String ?? "Unable to compare"
+                                suggested=report?["rate"] as? Double
+                                retest=report?["retest"] as? [Double] ?? []
                             }
-                            let report=session.core.call("compare",[history])?.toDictionary()
-                            comparison=report?["text"] as? String ?? "Unable to compare"
-                            suggested=report?["rate"] as? Double
-                            retest=report?["retest"] as? [Double] ?? []
-                        }
-                        if !comparison.isEmpty { Text(comparison) }
-                        if !retest.isEmpty {
-                            Button("Repeat promising rates in reverse order") { start(true, rates:retest) }
-                        }
-                        if let suggested {
-                            Button("Save suggested daily pattern") {
-                                inhale=(300/suggested).rounded()/10;exhale=inhale;holdIn=0;holdOut=0
+                            if !comparison.isEmpty { Text(comparison) }
+                            if !retest.isEmpty {
+                                Button("Repeat promising rates in reverse order") { start(true, rates:retest) }
+                            }
+                            if let suggested {
+                                Button("Save suggested daily pattern") {
+                                    inhale=(300/suggested).rounded()/10;exhale=inhale;holdIn=0;holdOut=0;calibrating=false
+                                }
                             }
                         }
                     }

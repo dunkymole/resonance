@@ -2,4 +2,4 @@
 #timeline{width:92%;position:relative;margin:16px auto 4px}#segments{display:flex;gap:2px}#segments span{min-width:0;font-size:.72rem;color:#123e42;background:#c0d8b9;line-height:24px;border-radius:3px;overflow:hidden}#segments span:nth-child(even){background:#9ecac8}#cursor{position:absolute;height:34px;top:-5px;width:3px;background:white;box-shadow:0 0 3px #123e42}#next{font-variant-numeric:tabular-nums;color:#dbe8cf;min-height:1.5em}#audition{margin-top:10px}input[type=range]{vertical-align:middle;max-width:100%}
 .learn{margin:10px auto 0;max-width:48ch}.learn summary{cursor:pointer;text-decoration:underline;text-underline-offset:.2em}.learn[open]{text-align:left}.learn a{color:#e1edc8}
 
-.feedback:has(#ratings:empty):has(#message:empty){display:none}
+.feedback:has(#ratings:is(:empty,[hidden])):has(#message:empty){display:none}

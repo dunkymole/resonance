@@ -32,35 +32,28 @@ async function loadHistory(){
     req.onsuccess=()=>ok(req.result);req.onerror=()=>fail(req.error);});
   saved=records.sort((a,b)=>b.started.localeCompare(a.started)); historyView(saved);renderPair();
 }
-const slotFields=['slot1','slot2'];
 function selectedCalibrations(){
-  return slotFields.map(id=>saved.find(s=>s.id===el(id).value)).filter(Boolean)
-    .sort((a,b)=>b.started.localeCompare(a.started));
+  const pair=[], days=new Set();
+  for(const record of saved){
+    if(record.mode!=='Calibration' || record.preview || !record.stages.some(t=>t.rate && t.outcome==='completed') ||
+       record.stages.some(t=>t.outcome==='active'||t.outcome==='pending'))continue;
+    const day=record.localDay || record.started.slice(0,10);
+    if(days.has(day))continue;
+    days.add(day);pair.push(record);
+    if(pair.length===2)break;
+  }
+  return pair;
 }
-function updatePair(){
+function renderPair(){
   const pair=selectedCalibrations();
-  const days=new Set(pair.map(s=>s.localDay || s.started.slice(0,10)));
-  el('review').disabled=!!run || days.size!==2;
-  el('pairStatus').textContent=pair.length<2?'Choose two recorded calibrations.':days.size<2?'These sessions are from the same day. Choose another day.':'Ready to compare.';
+  const dates=pair.map(s=>s.localDay || s.started.slice(0,10));
+  el('pairStatus').textContent=pair.length===0?'Start your first calibration above. You can compare your pace after recording on two different days.':
+    pair.length===1?'Calibration saved for '+dates[0]+'. Come back on another day to repeat it.':
+    'Your latest calibrations from different days are ready to compare: '+dates.reverse().join(' and ')+'.';
+  el('review').hidden=pair.length<2;el('review').disabled=!!run;
   confirmed=null;el('report').textContent='';el('savePace').hidden=true;
   repeatRates=retest(pair);el('repeat').hidden=!repeatRates.length;el('repeat').disabled=!!run;
 }
-function renderPair(){
-  const records=saved.filter(s=>s.mode==='Calibration' && !s.preview && !s.stages.some(t=>t.outcome==='active'||t.outcome==='pending'));
-  for(const id of slotFields){
-    const select=el(id);let selected=select.value;
-    try{selected=localStorage.getItem('resonance.'+id)||'';}catch{}
-    select.replaceChildren(new Option('Empty',''));
-    for(const s of records)select.add(new Option(new Date(s.started).toLocaleString(),s.id));
-    select.value=records.some(s=>s.id===selected)?selected:'';
-  }
-  updatePair();
-}
-for(const id of slotFields)el(id).onchange=()=>{
-  try{localStorage.setItem('resonance.'+id,el(id).value);}catch{message('Slot selection could not be saved on this device.');}
-  updatePair();
-};
-window.addEventListener('storage',event=>{if(slotFields.some(id=>event.key==='resonance.'+id))loadHistory().catch(e=>message(e.message));});
 function historyView(records){
   el('history').replaceChildren();
   if(!records.length) el('history').textContent='Your saved sessions will appear here.';
@@ -78,15 +71,14 @@ function announce(text){
 }
 function modeView(next){
   mode=next;const cal=mode==='Calibration';
+  el('calibrationProgress').hidden=!cal;el('ratings').hidden=!cal;el('settings').hidden=cal;
   el('guide').textContent=cal?'21 minutes · Settle, breathe normally, then compare five rates. The H10 measures heartbeats; the pacer sets the breathing target.':'Breathe in as the tone rises. Breathe out as it falls.';
   el('start').textContent='Start '+mode.toLowerCase();
   for(const id of ['practice','calibration'])el(id).setAttribute('aria-pressed',String(id===mode.toLowerCase()));
   el('settings').querySelector('fieldset').disabled=cal;
 }
 function controls(){
-  for(const id of slotFields)el(id).disabled=!!run;
-  if(run)el('review').disabled=true;
-  else el('review').disabled=new Set(selectedCalibrations().map(s=>s.localDay||s.started.slice(0,10))).size!==2;
+  el('review').disabled=!!run;
   el('audition').disabled=!!run;
   for(const id of ['tone','bed','level'])el(id).disabled=!!run&&!run.preview;
   for(const id of ['practice','calibration','start','repeat','savePace'])el(id).disabled=!!run;
