@@ -21,7 +21,7 @@ jobs:
           xcodebuild -project Resonance.xcodeproj -scheme Resonance -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
           app=build/Build/Products/Release-iphoneos/Resonance.app
           test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist")" = iPhoneOS
-          lipo -verify_arch arm64 "$app/Resonance"
+          lipo "$app/Resonance" -verify_arch arm64
           test -s "$app/core.js"
           mkdir Payload
           cp -R "$app" Payload/
