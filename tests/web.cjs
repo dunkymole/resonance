@@ -27,6 +27,7 @@ async function main(){
         };
         measurement.startNotifications=async()=>{
           window.subscriptionStarts++;
+          if(window.failSubscription)throw new DOMException("mock GATT failure","NetworkError");
           if(window.earlyHeart)window.emitHeart([0,62]);
           return measurement;
         };
@@ -58,12 +59,22 @@ async function main(){
       await page.getByText('Reconnect strap',{exact:true}).click();
       assert.equal(await page.evaluate(()=>window.chooserCalls),0);
       await page.evaluate(()=>checkStrapSignal(performance.now()+9000));
-      await page.waitForFunction(()=>window.subscriptionStarts===2);
+      assert.equal(await page.evaluate(()=>window.subscriptionStarts),1);
       await page.evaluate(()=>checkStrapSignal(performance.now()+18000));
-      assert.equal(await page.evaluate(()=>window.subscriptionStops),1);
+      assert.equal(await page.evaluate(()=>window.subscriptionStops),0);
       assert.match(await page.textContent('#signal'),/no measurements arrived/);
       await page.evaluate(()=>window.dropStrap());
-      assert.match(await page.textContent('#signal'),/before the first measurement/);
+      assert.match(await page.textContent('#signal'),/subscribed, then disconnected before the first measurement/);
+      const trace=await page.locator('#strapEvents li').allTextContents();
+      assert.deepEqual(trace.map(line=>line.replace(/^\d+\.\d s . /,'')),[
+        'Connect to H10','Find the heart-rate service','Find heart-rate measurements','Subscribe to heart-rate measurements',
+        'Notifications enabled','No first notification after 8 seconds','GATT disconnected'
+      ]);
+      await page.evaluate(()=>{window.failSubscription=true;});
+      await page.getByText('Reconnect strap',{exact:true}).click();
+      assert.match(await page.textContent('#signal'),/Subscribe to heart-rate measurements failed \(NetworkError\)/);
+      assert.match(await page.textContent('#strapEvents'),/failed \(NetworkError\).*GATT disconnected/);
+      await page.evaluate(()=>{window.failSubscription=false;});
       await page.getByText('Reconnect strap',{exact:true}).click();
       await page.evaluate(()=>window.emitHeart([16,67,0,4,128,3]));
       assert.match(await page.textContent('#signal'),/67 bpm.*2 RR/);
