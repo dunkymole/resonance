@@ -10,6 +10,12 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var signal = "H10 disconnected"
     @Published var title = "Ready"
     @Published var phase = ""
+    @Published var cycleProgress = 0.0
+    @Published var nextCue = ""
+    var tone = "keys", background = "stream", backgroundLevel = 0.35
+    private(set) var isPreview = false
+    private var ambienceSamples: [Int16] = [0]
+    private var bedOffset = 0
     @Published var active = false
     @Published var paused = false
     @Published var files: [URL] = []
@@ -69,11 +75,15 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         row["payloadHex"] = bytes.map {String(format:"%02x",$0)}.joined()
         packets.append(row)
     }
-    func start(calibration: Bool, pattern: [Double], minutes: Int, rates: [Double]? = nil) {
+    func start(calibration: Bool, pattern: [Double], minutes: Int, rates: [Double]? = nil, preview: Bool = false) {
         guard !active else {return}
         let arguments: [Any] = rates.map { [$0] } ?? []
         stages = calibration ? (core.call("plan", arguments)?.toArray() as? [Row] ?? []) : [["name":"Practice","seconds":minutes*60,"pattern":pattern]]
         guard !stages.isEmpty else {error="Could not load calibration";return}
+        isPreview = preview
+        if preview { stages = [["name":"Preview","seconds":pattern.reduce(0,+),"pattern":pattern]] }
+        guard let bed = core.call("ambience",[background])?.toArray() as? [NSNumber], !bed.isEmpty else {error="Could not load soundscape";return}
+        ambienceSamples = bed.map(\.int16Value); bedOffset=0
         started=Date(); id=UUID(); index=0; logs=[]; ratings=[:]; results=""; error=""
         active=true; paused=false
         playStage()
@@ -86,22 +96,22 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
             try audio.setActive(true)
             let name = current["name"] as? String ?? "Practice"
             let pattern = current["pattern"] as? [Double]
-            let pcm: Data
+            let pcm: [Int16]
             if let pattern {
-                guard let samples=core.call("cycle",[pattern])?.toArray() as? [NSNumber], !samples.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
-                pcm=Data(samples.map(\.uint8Value))
+                guard let samples=core.call("cycle",[pattern,tone])?.toArray() as? [NSNumber], !samples.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+                pcm=samples.map(\.int16Value)
             } else {
-                // Gentle continuous bed during unpaced stages, no rhythmic guidance.
-                pcm=Data((0..<8000).map {UInt8(128+Int(5*sin(2*Double.pi*145*Double($0)/8000)))})
+                pcm=[0]
             }
-            player=try AVAudioPlayer(data:wave(pcm, seconds:current["seconds"] as? Int ?? 120))
+            let seconds=(current["seconds"] as? NSNumber)?.doubleValue ?? 120
+            player=try AVAudioPlayer(data:wave(pcm, bed:ambienceSamples, volume:backgroundLevel, seconds:seconds, offset:bedOffset))
             player?.delegate=self
             guard player?.play()==true else {throw CocoaError(.fileReadUnknown)}
             title=rateKey.map {"Trial · \($0) breaths/min"} ?? name
             MPRemoteCommandCenter.shared().nextTrackCommand.isEnabled = rateKey != nil
             updateNowPlaying()
             let announcement = pattern == nil ? "\(name). Breathe normally." : "\(title). Breathe in as the tone rises, and out as it falls."
-            speech.speak(AVSpeechUtterance(string:announcement))
+            if !isPreview {speech.speak(AVSpeechUtterance(string:announcement))}
             tick()
             timer?.invalidate()
             timer=Timer.scheduledTimer(withTimeInterval:0.1,repeats:true){[weak self] _ in self?.tick()}
@@ -110,7 +120,12 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private func tick() {
         if signal.contains("RR in last packet"), ProcessInfo.processInfo.systemUptime-lastPacket>3 { signal="H10 · waiting for fresh RR data" }
         guard !paused, let player else {return}
-        let next = (current["pattern"] as? [Double]).flatMap { core.call("phaseAt",[$0,player.currentTime])?.toString() } ?? "Breathe normally"
+        let position = (current["pattern"] as? [Double]).flatMap {core.call("breathPosition",[$0,player.currentTime])?.toDictionary()}
+        let next = position?["name"] as? String ?? "Breathe normally"
+        cycleProgress=position?["cycleProgress"] as? Double ?? 0
+        if let name=position?["next"] as? String, let left=position?["left"] as? Double {
+            nextCue=String(format:"%@ in %.1f s",name,left)
+        } else {nextCue=""}
         if haptics, phase != next, UIApplication.shared.applicationState == .active { UIImpactFeedbackGenerator(style:.soft).impactOccurred() }
         phase=next
     }
@@ -149,6 +164,8 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         var stage=current
         stage["elapsedSeconds"] = outcome=="completed" ? current["seconds"] : player?.currentTime
         stage["outcome"]=outcome; stage["interrupted"]=interrupted; stage["rawPackets"]=packets
+        bedOffset += Int(((stage["elapsedSeconds"] as? NSNumber)?.doubleValue ?? 0)*12000)
+        stage["sound"]=["tone":tone,"background":background,"level":backgroundLevel] as Row
         if let rate=current["rate"], var analysis=core.call("analyze",[packets,current["seconds"] ?? 120,rate])?.toDictionary() as? Row {
             if interrupted || outcome != "completed" || packets.contains(where: {$0["parseError"] != nil}) { analysis["eligible"]=false }
             stage["analysis"]=analysis
@@ -166,7 +183,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         save(); refresh()
     }
     func save() {
-        guard !logs.isEmpty else {return}
+        guard !logs.isEmpty, !isPreview else {return}
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier:"en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"

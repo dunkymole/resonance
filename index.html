@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123e42">
+<title>Resonance · Breathing practice</title><link rel="manifest" href="web/app.webmanifest"><link rel="icon" href="web/icon192.png"><link rel="stylesheet" href="web/style.css">
+<script defer src="App/core.js"></script><script defer src="web/app.js"></script></head>
+<body><header><strong>Resonance</strong><span>Breathing practice</span></header><main>
+<section class="pacer"><div class="modes" aria-label="Session mode"><button id="practice" aria-pressed="true">Practice</button><button id="calibration" aria-pressed="false">Calibration</button></div>
+<div class="orbit"><div class="disc" id="disc"></div><div class="centre"><h1 id="phase">Ready</h1><span id="clock"></span></div></div>
+<div id="timeline" hidden><div id="segments"></div><i id="cursor"></i></div><div id="next"></div>
+<p id="guide">Follow the rising notes in and the falling notes out.</p>
+<div class="actions"><button id="start">Start practice</button><button id="pause" hidden>Pause</button><button id="skip" hidden>Skip rate</button><button id="stop" hidden>Stop &amp; save</button></div></section>
+<div class="panel"><section><h2>Sound</h2><fieldset><label>Guidance tone<select id="tone"><option value="keys">Warm keys</option><option value="flute">Breathy flute</option><option value="bells">Soft bells</option></select></label><label>Background loop<select id="bed"><option value="stream">Babbling stream</option><option value="rain">Soft rain</option><option value="forest">Rainforest birds &amp; insects</option><option value="off">None</option></select></label></fieldset><label>Background volume <input id="level" type="range" min="0" max="1" step=".05" value=".35"></label><button id="audition">Preview one breath</button></section>
+<section><h2>Polar H10</h2><p id="signal">Disconnected</p><button id="connect">Connect strap</button></section>
+<section><h2>Session settings</h2><form id="settings"><fieldset><label>Inhale · seconds<input id="inhale" type="number" min=".5" max="15" step=".1" value="5" required></label><label>Exhale · seconds<input id="exhale" type="number" min=".5" max="15" step=".1" value="5" required></label><label>Hold after inhale<input id="holdIn" type="number" min="0" max="10" step=".1" value="0" required></label><label>Hold after exhale<input id="holdOut" type="number" min="0" max="10" step=".1" value="0" required></label><label>Practice · minutes<input id="minutes" type="number" min="1" max="30" step="1" value="5" required></label></fieldset></form>
+<label><input type="checkbox" id="visual" checked> Visual guidance</label> <label><input type="checkbox" id="buzz"> Haptic cues</label></section></div>
+<section class="details"><h2>Session notes</h2><textarea id="notes" rows="2" placeholder="Posture, caffeine, exercise, medication, how you felt"></textarea>
+<div id="ratings"></div><p id="message" role="status"></p></section>
+<section class="details"><h2>History</h2><div id="history"></div><button id="review">Compare calibrations</button><pre id="report"></pre><button id="savePace" hidden>Save suggested pattern</button> <button id="repeat" hidden>Repeat promising rates</button></section>
+</main></body></html>

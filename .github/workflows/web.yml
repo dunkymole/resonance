@@ -1,0 +1,21 @@
+name: Test cross-platform app
+on:
+  push:
+    paths: ['web/**','index.html','sw.js','App/core.js','tests/web.cjs','.github/workflows/web.yml']
+  workflow_dispatch:
+jobs:
+  browser:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1.56.1
+      - run: npx playwright install chromium
+      - run: node tests/core.test.js
+      - run: node tests/web.cjs
+

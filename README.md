@@ -1,8 +1,22 @@
 # Resonance
 
+## Windows, Android and macOS
+
+Open [Resonance in Chrome](https://dunkymole.github.io/resonance/) and use the browser's install option to keep it as an app. Visit once online to cache the pacer. Wear the Polar H10 and choose **Connect strap** to pair it. On iPhone use the native app below for strap recording. The web app shares the native app's cue generator, RR parser, calibration protocol and analysis. Sessions are stored per browser/device in IndexedDB. Export JSON to retain a copy before clearing browser data.
+
+Use the web app in the foreground for calibration. Lock-screen cue playback and background Bluetooth delivery depend on the browser and device; physical testing is outstanding. Speech and haptics depend on local support. No accounts or cross-device sync.
+
+For local development, serve the repository root on localhost, for example with `python -m http.server 8000`, then open `http://localhost:8000`. Remote Bluetooth access requires HTTPS. [Chrome Bluetooth platform support](https://developer.chrome.com/docs/capabilities/bluetooth)
+
 A personal iPhone audio pacer with optional Polar H10 beat recording and guided training-pace comparison. Sessions stay on the phone until you explicitly share an export. No account, subscription or runtime network dependency.
 
 ## Run
+
+### Listen and see the next phase
+
+Choose warm keys, breathy flute, or soft bells. Inhale moves from a lower note to a higher one and exhale reverses that interval. Pair any instrument with a babbling stream, soft rain, rainforest birds and insects, or silence. These are original synthesized, seamless loops. Background volume is independent of the cue. Use **Preview one breath** to try the combination before recording. The visual timeline shows each phase in proportion to its duration, a moving playhead, and the next transition in seconds. Pausing freezes the display.
+
+Warm keys with a quiet stream is the design default. The instrument has a gradual attack, rounded timbre, soft dynamics and a short two-note phrase. [Eerola et al.](https://doi.org/10.3389/fpsyg.2013.00487) studied how musical cues influence perceived emotion. [Alvarsson et al.](https://doi.org/10.3390/ijerph7031036) compared a recording of water and birds with environmental noise after a stressor. Neither study tested these synthesized sounds, a therapeutic pitch, or an optimal inhalation melody.
 
 ### Install from Windows with a free Apple Account
 

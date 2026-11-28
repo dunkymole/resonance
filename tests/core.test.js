@@ -1,10 +1,21 @@
 'use strict';
 const assert=require('assert');
-const {cycle,phaseAt,parseHR,plan,analyze,compare}=require('../App/core');
+const {cycle,ambience,audioHz,breathPosition,phaseAt,parseHR,plan,analyze,compare}=require('../App/core');
 assert.deepStrictEqual(parseHR([0x1f,44,1,0,0,0,4,128,3]),{bpm:300,contact:true,rr:[1024,896]});
 assert.deepStrictEqual(parseHR([0,50]).rr,[]);
 assert.throws(()=>parseHR([16,60,7]));
-assert.strictEqual(cycle([2.1,0,3.2,0]).length,42400);
+for(const voice of ['keys','flute','bells']){
+ const samples=cycle([2.1,0,3.2,0],voice);
+ assert.strictEqual(samples.length,5.3*audioHz);
+ assert(samples.every(n=>Math.abs(n)<16000));assert.strictEqual(samples[0],0);
+}
+for(const kind of ['stream','rain','forest']){
+ const bed=ambience(kind);assert.equal(bed.length,17*audioHz);
+ assert(bed.some(n=>Math.abs(n)>500));assert(bed.every(n=>Math.abs(n)<16000));
+}
+const pos=breathPosition([2,1,3,0],2.5);
+assert.equal(pos.name,'Hold in');assert.equal(pos.next,'Exhale');assert.equal(pos.left,.5);
+assert.equal(pos.cycleProgress,2.5/6);assert.equal(pos.phaseProgress,.5);
 assert.strictEqual(phaseAt([2,0,3,0],2),'Exhale');
 assert.strictEqual(phaseAt([2,1,3,1],6.5),'Hold out');
 assert.strictEqual(plan().reduce((s,p)=>s+p.seconds,0),1260);

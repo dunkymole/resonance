@@ -13,6 +13,9 @@ struct PracticeView: View {
     @AppStorage("minutes") private var minutes = 5
     @AppStorage("haptics") private var haptics = false
     @AppStorage("visual") private var visual = true
+    @AppStorage("tone") private var tone = "keys"
+    @AppStorage("background") private var background = "stream"
+    @AppStorage("backgroundLevel") private var backgroundLevel = 0.35
     @State private var notes = ""
     @State private var comparison = ""
     @State private var suggested: Double?
@@ -24,6 +27,10 @@ struct PracticeView: View {
                     Text(session.title).font(.title2.bold())
                     if session.active {
                         if visual {Text(session.paused ? "Paused" : session.phase).font(.largeTitle)}
+                        if visual, let pattern=session.current["pattern"] as? [Double] {
+                            BreathTrack(pattern:pattern, progress:session.cycleProgress)
+                            Text(session.nextCue).monospacedDigit()
+                        }
                         Button(session.paused ? "Resume" : "Pause") {session.pauseResume()}
                         if session.rateKey != nil {Button("Skip this rate") {session.advance("skipped")}}
                         Button("Stop and save", role:.destructive) {session.advance("stopped",stop:true)}
@@ -37,6 +44,17 @@ struct PracticeView: View {
                     Button("Connect H10") {session.strap.connect()}
                 }
                 if !session.active {
+                    Section("Sound") {
+                        Picker("Guidance tone",selection:$tone) {
+                            Text("Warm keys").tag("keys"); Text("Breathy flute").tag("flute"); Text("Soft bells").tag("bells")
+                        }
+                        Picker("Background loop",selection:$background) {
+                            Text("Babbling stream").tag("stream"); Text("Soft rain").tag("rain")
+                            Text("Rainforest birds & insects").tag("forest"); Text("None").tag("off")
+                        }
+                        Slider(value:$backgroundLevel,in:0...1) {Text("Background volume")}
+                        Button("Preview one breath") {start(false,preview:true)}
+                    }
                     Section("Daily pattern") {
                         duration("Inhale", $inhale, 0.5...15)
                         duration("Hold after inhale", $holdIn, 0...10)
@@ -99,13 +117,37 @@ struct PracticeView: View {
             }.navigationTitle("Resonance")
         }
     }
-    private func start(_ calibration: Bool, rates: [Double]? = nil) {
+    private func start(_ calibration: Bool, rates: [Double]? = nil, preview: Bool = false) {
         comparison=""; suggested=nil; retest=[]
         session.haptics=haptics; session.notes=notes
-        session.start(calibration:calibration,pattern:[inhale,holdIn,exhale,holdOut],minutes:minutes,rates:rates)
+        session.tone=tone;session.background=background;session.backgroundLevel=backgroundLevel
+        session.start(calibration:calibration,pattern:[inhale,holdIn,exhale,holdOut],minutes:minutes,rates:rates,preview:preview)
     }
     private func duration(_ name:String,_ value:Binding<Double>,_ range:ClosedRange<Double>) -> some View {
         Stepper("\(name) · \(value.wrappedValue,specifier:"%.1f") s",value:value,in:range,step:0.1)
+    }
+}
+
+struct BreathTrack: View {
+    let pattern: [Double]
+    let progress: Double
+    private let names=["Inhale","Hold","Exhale","Hold"]
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment:.leading) {
+                HStack(spacing:0) {
+                    ForEach(pattern.indices,id:\.self) { i in
+                        if pattern[i]>0 {
+                            Text(names[i]).font(.caption2).lineLimit(1)
+                                .frame(width:geometry.size.width*pattern[i]/pattern.reduce(0,+),height:24)
+                                .background(i==0 ? Color.mint.opacity(0.5) : i==2 ? Color.teal.opacity(0.4) : Color.gray.opacity(0.3))
+                                .clipped()
+                        }
+                    }
+                }
+                Rectangle().frame(width:3,height:32).offset(x:max(0,(geometry.size.width-3)*progress))
+            }
+        }.frame(height:32).accessibilityLabel("Breath cycle progress").accessibilityValue(Text("\(Int(progress*100)) percent"))
     }
 }
 

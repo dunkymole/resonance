@@ -5,29 +5,76 @@ function phases(pattern) {
     name, seconds: pattern[i]
   })).filter(p => p.seconds > 0);
 }
-function phaseAt(pattern, seconds) {
+function breathPosition(pattern, seconds) {
   const parts = phases(pattern);
-  let t = seconds % parts.reduce((n,p) => n+p.seconds,0);
-  for (const p of parts) {
-    if (t < p.seconds) return p.name;
-    t -= p.seconds;
+  const total=parts.reduce((n,p)=>n+p.seconds,0);
+  const elapsed=Math.max(0,seconds)%total;
+  let boundary=0;
+  for(let i=0;i<parts.length;i++){
+    const p=parts[i]; boundary+=p.seconds;
+    if(elapsed<boundary || i===parts.length-1)
+      return {name:p.name,next:parts[(i+1)%parts.length].name,left:boundary-elapsed,
+        phaseProgress:1-(boundary-elapsed)/p.seconds,cycleProgress:elapsed/total,
+        boundaries:parts.map(p=>p.seconds/total)};
   }
-  return parts[0].name;
 }
-// Mono unsigned 8-bit PCM. Hold cues are steady, inhale rises and exhale falls.
-function cycle(pattern) {
+function phaseAt(pattern,seconds){return breathPosition(pattern,seconds).name;}
+const audioHz=12000;
+// Original synthesized instruments, signed 16-bit PCM. Gentle overlapping notes
+// outline an open fifth. The second note reverses direction on exhalation.
+function cycle(pattern,voice='keys') {
   const bytes = [];
   for (const p of phases(pattern)) {
-    const count = Math.round(p.seconds*8000);
-    let angle = 0;
+    const count = Math.round(p.seconds*audioHz);
+    const notes=p.name==='Inhale'?[196,293.665]:p.name==='Exhale'?[293.665,196]:[246.94];
     for (let i=0;i<count;i++) {
-      const x=i/count, f=p.name==='Inhale'?240+130*x:p.name==='Exhale'?330-150*x:195;
-      angle += 2*Math.PI*f/8000;
-      const envelope=Math.min(1,i/240,(count-1-i)/240);
-      bytes.push(Math.round(128+32*envelope*Math.sin(angle)));
+      const t=i/audioHz;
+      let sample=0;
+      for(let n=0;n<notes.length;n++){
+        const age=t-n*Math.min(.75,p.seconds*.26);
+        if(age<0)continue;
+        const f=notes[n],a=2*Math.PI*f*age;
+        const attack=1-Math.exp(-age/(voice==='flute'?.16:.06));
+        const tail=Math.exp(-age/(voice==='bells'?1.45:2.1));
+        const tone=voice==='bells'?Math.sin(a)+.29*Math.exp(-age*2)*Math.sin(a*2.72):
+          voice==='flute'?Math.sin(a+.05*Math.sin(25*age))+.10*Math.sin(2*a):
+          Math.sin(a)+.21*Math.exp(-age)*Math.sin(2*a)+.07*Math.sin(3*a);
+        sample+=tone*attack*tail*(n===0?.76:1);
+      }
+      const release=Math.min(1,(count-1-i)/(audioHz*Math.min(.25,p.seconds/3)));
+      bytes.push(Math.round(4800*sample*release));
     }
   }
   return bytes;
+}
+// Seeded procedural ambience has no recording or sample-pack dependencies.
+function ambience(kind){
+  if(kind==='off')return [0];
+  const length=audioHz*17, overlap=audioHz, samples=new Float64Array(length+overlap);
+  let seed=91243,low=0,mid=0,ripple=0,angle=0,drop=0,freq=450;
+  const rand=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
+  for(let i=0;i<samples.length;i++){
+    const t=i/audioHz, white=2*rand()-1;
+    low+=.045*(white-low);mid+=.27*(white-mid);
+    if(rand()<.0016){drop=.4+.6*rand();freq=310+650*rand();}
+    angle+=2*Math.PI*freq*(1+.17*drop)/audioHz;drop*=.995;
+    ripple=.95*ripple+.05*drop*Math.sin(angle);
+    let v;
+    if(kind==='stream')v=1.8*low+.75*mid+.46*ripple;
+    else if(kind==='rain')v=(.47*white+.62*mid+.6*low)*(.82+.12*Math.sin(t*.85));
+    else{
+      const chirp=t%4.13, u=chirp%0.27;
+      const bird=chirp<.81 && u<.17?Math.sin(Math.PI*u/.17)**2*Math.sin(2*Math.PI*(1250*u+1150*u*u)):0;
+      v=1.2*low+.28*mid+.15*bird+.035*Math.sin(2*Math.PI*2200*t)*(1+Math.sin(29*t));
+    }
+    samples[i]=v*6200;
+  }
+  const result=new Array(length);
+  for(let i=0;i<length;i++){
+    const x=Math.min(1,i/overlap);
+    result[i]=Math.round(i<overlap?samples[length+i]*(1-x)+samples[i]*x:samples[i]);
+  }
+  return result;
 }
 function parseHR(bytes) {
   if (bytes.length<2) throw Error('Short heart-rate notification');
@@ -143,4 +190,4 @@ function compare(history) {
     'No clear training pace yet. Compare at least two comfortable rates on two different days.';
   return {rate,retest:retest(history),text:[summary,...lines].join('\n')};
 }
-if(typeof module!=='undefined') module.exports={cycle,phaseAt,parseHR,plan,analyze,compare};
+if(typeof module!=='undefined') module.exports={cycle,ambience,audioHz,breathPosition,phaseAt,parseHR,plan,analyze,compare};

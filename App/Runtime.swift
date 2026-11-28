@@ -73,18 +73,21 @@ final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     }
 }
 
-func wave(_ cycle: Data, seconds: Int) -> Data {
-    let count = seconds * 8000
+func wave(_ cue: [Int16], bed: [Int16], volume: Double, seconds: Double, offset: Int) -> Data {
+    let count = Int((seconds * 12000).rounded())
     var data = Data("RIFF".utf8)
     func number(_ n: Int, _ size: Int) {
         for i in 0..<size { data.append(UInt8(truncatingIfNeeded: n >> (8*i))) }
     }
-    number(count+36,4)
+    number(2*count+36,4)
     data.append(Data("WAVEfmt ".utf8))
-    number(16,4); number(1,2); number(1,2); number(8000,4); number(8000,4); number(1,2); number(8,2)
-    data.append(Data("data".utf8)); number(count,4)
-    for _ in 0..<(count/cycle.count) { data.append(cycle) }
-    data.append(cycle.prefix(count % cycle.count))
+    number(16,4); number(1,2); number(1,2); number(12000,4); number(24000,4); number(2,2); number(16,2)
+    data.append(Data("data".utf8)); number(count*2,4)
+    var samples = [Int16](repeating:0,count:count)
+    for i in 0..<count {
+        samples[i] = Int16(clamping:Int(cue[i % cue.count]) + Int(volume * Double(bed[(i+offset) % bed.count]))).littleEndian
+    }
+    samples.withUnsafeBytes { data.append(contentsOf:$0) }
     return data
 }
 
