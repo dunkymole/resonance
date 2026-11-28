@@ -13,6 +13,8 @@ struct PracticeView: View {
     @AppStorage("minutes") private var minutes = 5
     @AppStorage("haptics") private var haptics = false
     @AppStorage("visual") private var visual = true
+    @AppStorage("practiceTheme") private var theme = PracticeTheme.tide
+    @AppStorage("showPracticeTrace") private var showPracticeTrace = true
     @AppStorage("tone") private var tone = "bells"
     @AppStorage("background") private var background = "stream"
     @AppStorage("backgroundLevel") private var backgroundLevel = 0.35
@@ -31,7 +33,7 @@ struct PracticeView: View {
                     if session.active {
                         if visual {Text(session.paused ? "Paused" : session.phase).font(.largeTitle)}
                         if visual, let pattern=session.current["pattern"] as? [Double] {
-                            BreathTrack(pattern:pattern, progress:session.cycleProgress)
+                            BreathTrack(pattern:pattern, progress:session.cycleProgress,theme:theme)
                             Text(session.nextCue).monospacedDigit()
                         }
                         Button(session.paused ? "Resume" : "Pause") {session.pauseResume()}
@@ -48,9 +50,17 @@ struct PracticeView: View {
                         Text("Breathe in with the rising tone and out with the falling tone. Holds have a steady tone.")
                     }
                 }
+                .listRowBackground(theme.pacer)
+                .foregroundStyle(.white)
+                .tint(theme.primary)
+                .buttonStyle(PacerButtonStyle(theme:theme))
+                if session.active && !calibrating && !session.isPreview && showPracticeTrace {
+                    PracticeTraceSection(trace:session.practiceTrace,theme:theme,paused:session.paused)
+                }
                 Section("Polar H10") {
                     Text(session.signal)
                     Button("Connect H10") {session.strap.connect()}
+                    if !calibrating {Toggle("Show live heart chart",isOn:$showPracticeTrace)}
                 }
                 if !session.active {
                     Section("Sound") {
@@ -127,13 +137,34 @@ struct PracticeView: View {
                             }
                         }
                     }
-                    Section("Export session JSON") {
-                        ForEach(session.files,id:\.self) { url in ShareLink(item:url) {Text(url.deletingPathExtension().lastPathComponent.prefix(18))} }
+                    if !session.files.isEmpty {
+                        Section("History") {
+                            ForEach(session.files,id:\.self) { url in
+                                let parts=url.deletingPathExtension().lastPathComponent.split(separator:"-",maxSplits:2)
+                                if parts.count>1, let seconds=Double(parts[1]) {
+                                    Text(Date(timeIntervalSince1970:seconds),format:.dateTime.year().month().day().hour().minute())
+                                }
+                            }
+                        }
                     }
                 }
                 if !session.error.isEmpty {Text(session.error).foregroundStyle(.red)}
-            }.navigationTitle("Resonance")
+            }
+            .scrollContentBackground(.hidden)
+            .background(theme.page)
+            .navigationTitle("Resonance")
+            .toolbar {
+                ToolbarItem(placement:.topBarTrailing) {
+                    Menu {
+                        Picker("Theme",selection:$theme) {
+                            ForEach(PracticeTheme.allCases,id:\.self) { choice in Text(choice.name).tag(choice) }
+                        }
+                    } label: { Label("Theme",systemImage:"paintpalette") }
+                }
+            }
         }
+        .tint(theme.accent)
+        .preferredColorScheme(theme.isDark ? .dark : .light)
     }
     private func start(_ calibration: Bool, rates: [Double]? = nil, preview: Bool = false) {
         comparison=""; suggested=nil; retest=[]
@@ -149,6 +180,7 @@ struct PracticeView: View {
 struct BreathTrack: View {
     let pattern: [Double]
     let progress: Double
+    let theme: PracticeTheme
     private let names=["Inhale","Hold","Exhale","Hold"]
     var body: some View {
         GeometryReader { geometry in
@@ -158,7 +190,8 @@ struct BreathTrack: View {
                         if pattern[i]>0 {
                             Text(names[i]).font(.caption2).lineLimit(1)
                                 .frame(width:geometry.size.width*pattern[i]/pattern.reduce(0,+),height:24)
-                                .background(i==0 ? Color.mint.opacity(0.5) : i==2 ? Color.teal.opacity(0.4) : Color.gray.opacity(0.3))
+                                .foregroundStyle(theme.primaryInk)
+                                .background(i==0 ? theme.primary : i==2 ? Color.white : Color(white:0.78))
                                 .clipped()
                         }
                     }

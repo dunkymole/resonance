@@ -2,15 +2,17 @@
 
 ## Windows, Android and macOS
 
-Open [Resonance in Chrome](https://dunkymole.github.io/resonance/) and use the browser's install option to keep it as an app. Visit once online to cache the pacer. Wear the Polar H10 and choose **Connect strap** to pair it. On iPhone use the native app below for strap recording. The web app shares the native app's cue generator, RR parser, calibration protocol and analysis. Sessions are stored per browser/device in IndexedDB. Export JSON to retain a copy before clearing browser data.
+Open [Resonance in Chrome](https://dunkymole.github.io/resonance/) and use the browser's install option to keep it as an app. Visit once online to cache the pacer. Wear the Polar H10 and choose **Connect strap** to pair it. On iPhone use the native app below for strap recording. The web app shares the native app's cue generator, RR parser, calibration protocol and analysis. Sessions are stored per browser/device in IndexedDB. Clearing site data also clears session history.
 
 Use the web app in the foreground for calibration. Lock-screen cue playback and background Bluetooth delivery depend on the browser and device; physical testing is outstanding. Speech and haptics depend on local support. No accounts or cross-device sync.
 
 For local development, serve the repository root on localhost, for example with `python -m http.server 8000`, then open `http://localhost:8000`. Remote Bluetooth access requires HTTPS. [Chrome Bluetooth platform support](https://developer.chrome.com/docs/capabilities/bluetooth)
 
-A personal iPhone audio pacer with optional Polar H10 beat recording and guided training-pace comparison. Sessions stay on the phone until you explicitly share an export. No account, subscription or runtime network dependency.
+A personal iPhone audio pacer with optional Polar H10 beat recording and guided training-pace comparison. Sessions are stored on the phone. No account, subscription or runtime network dependency.
 
 ## Run
+
+Choose **Tide**, **Dusk** or **Dune** from the theme selector. The app remembers your choice on this device.
 
 ### Listen and see the next phase
 
@@ -49,6 +51,10 @@ node tools/preview.js practice.wav
 
 Tap Start practice. Rising pitch cues inhalation and falling pitch cues exhalation. Settings are saved automatically, with holds initially zero. Wear the H10, then tap Connect H10 to subscribe to its heart-rate measurements. The prototype connects to the first advertising Polar H10 nearby; use with one available strap. Packet freshness and reported electrode contact are indicators of reception quality.
 
+During practice with an H10, the live chart plots heart rate in beats per minute and HRV in milliseconds against elapsed session time. HRV uses RMSSD over a rolling 30-second window of clean, consecutive RR intervals. The two traces have separate scales. Gaps mark missing or interrupted measurements, and HRV warms up again after a break. You can practise without a strap.
+
+In Chrome, the strap status distinguishes waiting for the first measurement, receiving heart rate without RR intervals, losing contact and disconnecting. If the H10 connects but sends no measurements, Resonance retries the notification subscription once. If it stays silent, moisten the electrodes and check whether another app or device is already using the strap. [Polar H10 troubleshooting](https://support.polar.com/en/troubleshooting-polar-h9-h10-heart-rate-sensor)
+
 Calibration starts with one minute settling and two minutes breathing normally. Five two-minute trials descend from 6.5 to 4.5 breaths/min in steps of 0.5. Four two-minute rests separate them. Each trial uses equal inhale and exhale durations and zero holds. Stop or skip a rate whenever needed. Rate comfort from 1 to 5 during the next rest or after finishing. The pacer never uses incoming beats to change its rate.
 
 ## Architecture and evidence
@@ -71,15 +77,15 @@ The primary studies used two-minute trials and independent respiration measureme
 
 ## Data and interpretation
 
-Share a session as UTF-8 JSON. Each stage records its commanded pattern, duration, outcome, interruption status, and original raw packets with payload hex, monotonic arrival time, playback position and integer RR values in units of 1/1024 second. Multiple intervals in one notification are kept oldest first. No BPM-derived or replacement intervals are generated. Cleaned observations and flagged intervals are separate.
+Each saved stage records its commanded pattern, duration, outcome, interruption status, and original raw packets with payload hex, monotonic arrival time, playback position and integer RR values in units of 1/1024 second. Multiple intervals in one notification are kept oldest first. No BPM-derived or replacement intervals are generated. Cleaned observations and flagged intervals are separate.
 
 Beat positions are approximated backwards from each notification's arrival. Bluetooth delivery latency and batching limit accuracy. Artifact flags include lost contact, intervals outside 0.3–2.5 s, and changes over 35% from the recent median. A gap exceeding three seconds between notifications, a malformed packet, skipped or interrupted trial, fewer than 40 accepted beats, less than 85% duration coverage, or more than 10% flagged intervals disqualifies a comparison. An H10 notification carries no packet sequence counter; some losses are undetectable.
 
-Amplitude is peak-to-peak bpm from a floating-mean sinusoidal fit at the commanded frequency. Concentration is the fraction of summed least-squares spectral power from 0.04–0.30 Hz within one trial-frequency bin of the command. It is descriptive, with limited resolution in a two-minute trial. Results include comfort and coverage. The two most recent calibration days must agree; on each, a candidate must beat another comfortable eligible rate on both measures (over 10% amplitude and 5 percentage points concentration). These margins are heuristics, not statistical confidence intervals. Exported results support independent inspection.
+Amplitude is peak-to-peak bpm from a floating-mean sinusoidal fit at the commanded frequency. Concentration is the fraction of summed least-squares spectral power from 0.04–0.30 Hz within one trial-frequency bin of the command. It is descriptive, with limited resolution in a two-minute trial. Results include comfort and coverage. The two most recent calibration days must agree; on each, a candidate must beat another comfortable eligible rate on both measures (over 10% amplitude and 5 percentage points concentration). These margins are heuristics, not statistical confidence intervals.
 
 ## Verification
 
-Node tests use explicitly synthetic development fixtures. The app has no simulated sensor mode. CI runs a hosted iPhone Simulator test that starts practice, feeds a labelled test fixture into the recording callback, pauses and resumes, stops, and inspects the actual saved JSON. Physical acceptance requires a real device: listen through a locked session, pause/resume and unplug headphones, verify RR while locked, disconnect and reconnect the strap, skip a trial, rate comfort, export JSON, and compare packet counts and timestamps with an independent recording. Hardware verification is outstanding.
+Node tests use explicitly synthetic development fixtures. The app has no simulated sensor mode. CI runs a hosted iPhone Simulator test that starts practice, feeds a labelled test fixture into the recording callback, pauses and resumes, stops, and inspects the actual saved JSON. Physical acceptance requires a real device: listen through a locked session, pause/resume and unplug headphones, verify RR while locked, disconnect and reconnect the strap, skip a trial, rate comfort, and verify that the completed session appears in History. Hardware verification is outstanding.
 
 MIT licensed. Contributions should include reproducible steps and synthetic or anonymised test data.
 

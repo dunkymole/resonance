@@ -7,6 +7,7 @@ typealias Row = [String: Any]
 
 final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     let core = Core(), strap = Strap(), speech = AVSpeechSynthesizer()
+    lazy var practiceTrace = LivePracticeTrace(core:core)
     @Published var signal = "H10 disconnected"
     @Published var title = "Ready"
     @Published var phase = ""
@@ -37,6 +38,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         refresh()
         strap.status = { [weak self] in self?.signal = $0 }
         strap.receive = { [weak self] in self?.receive($0) }
+        strap.signalLost = { [weak self] in self?.breakPracticeTrace() }
         let commands = MPRemoteCommandCenter.shared()
         commands.pauseCommand.addTarget { [weak self] _ in
             DispatchQueue.main.async { if let self, self.active && !self.paused { self.pauseResume() } }
@@ -69,6 +71,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         let count = (row["rr"] as? [NSNumber])?.count ?? 0
         signal = row["parseError"] != nil ? "Malformed H10 packet" : (row["contact"] as? Bool == false ? "Poor strap contact" : "H10 · \(count) RR in last packet")
         guard active, !paused, !isPreview, let player else { return }
+        practiceTrace.receive(row,at:player.currentTime)
         row["t"] = player.currentTime
         row["arrivalUptime"] = lastPacket
         row["payloadHex"] = bytes.map {String(format:"%02x",$0)}.joined()
@@ -84,6 +87,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         guard let bed=core.recording(background), let instrument=core.recording(tone) else {error="Could not load soundscape";return}
         _ = core.call("installSound",[tone,instrument])
         ambienceSamples=bed; bedOffset=0
+        practiceTrace.reset(duration:!calibration && !preview ? Double(minutes*60) : 0)
         started=Date(); id=UUID(); index=0; logs=[]; ratings=[:]; results=""; error=""
         active=true; paused=false
         playStage()
@@ -118,6 +122,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         } catch {self.error=error.localizedDescription; finish()}
     }
     private func tick() {
+        if practiceTrace.receiving, ProcessInfo.processInfo.systemUptime-lastPacket>3 {breakPracticeTrace()}
         if signal.contains("RR in last packet"), ProcessInfo.processInfo.systemUptime-lastPacket>3 { signal="H10 · waiting for fresh RR data" }
         guard !paused, let player else {return}
         let position = (current["pattern"] as? [Double]).flatMap {core.call("breathPosition",[$0,player.currentTime])?.toDictionary()}
@@ -131,12 +136,16 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
     func pauseResume() {
         guard active, let player else {return}
+        breakPracticeTrace()
         if paused {
             do {try AVAudioSession.sharedInstance().setActive(true)} catch {self.error=error.localizedDescription;return}
             guard player.play() else {error="Could not resume audio";return}
             paused=false
         } else {player.pause(); speech.stopSpeaking(at:.immediate); paused=true; interrupted=true}
         updateNowPlaying()
+    }
+    private func breakPracticeTrace() {
+        if let player {practiceTrace.breakSeries(at:player.currentTime)}
     }
     private func updateNowPlaying() {
         guard let player else {return}

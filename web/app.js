@@ -2,6 +2,7 @@
 const el = id => document.getElementById(id);
 const fields = ['inhale','holdIn','exhale','holdOut','minutes'];
 const player = new Audio();
+const livePracticeChart=setupPracticeChart();
 // Coordinate browser tabs so an older preview cannot sound underneath a new one.
 const audioFocus = 'BroadcastChannel' in window ? new BroadcastChannel('resonance-audio-focus') : null;
 if(audioFocus)audioFocus.onmessage=()=>{
@@ -9,7 +10,7 @@ if(audioFocus)audioFocus.onmessage=()=>{
   if(run.preview)finish('stopped');else{player.pause();message('Paused because Resonance started playing in another tab.');}
 };
 let mode='Practice', run=null, last=null, stageIndex=0, confirmed=null, repeatRates=[];
-let audioURL=null, sensor=null, reading=null, signalAt=0, speakPhase='', saved=[];
+let audioURL=null, sensor=null, reading=null, speakPhase='', saved=[];
 const database = new Promise((resolve,reject)=>{
   const req=indexedDB.open('resonance-sessions',1);
   req.onupgradeneeded=()=>req.result.createObjectStore('sessions',{keyPath:'id'});
@@ -24,7 +25,7 @@ async function storeRecord(record){
     tx.objectStore('sessions').put(record);
     await new Promise((ok,fail)=>{tx.oncomplete=ok;tx.onerror=()=>fail(tx.error);tx.onabort=()=>fail(tx.error);});
     await loadHistory();
-  } catch(e){message('Local save failed. Download your session before closing. '+e.message); if(record===last) historyView([record,...saved.filter(s=>s.id!==record.id)]);}
+  } catch(e){message('Could not save this session on this device. '+e.message);}
 }
 async function loadHistory(){
   const db=await database;
@@ -59,11 +60,8 @@ function historyView(records){
   if(!records.length) el('history').textContent='Your saved sessions will appear here.';
   for(const s of records){
     const row=document.createElement('div');row.className='record';
-    const label=document.createElement('span');label.textContent=new Date(s.started).toLocaleString()+' · '+s.mode;
-    const button=document.createElement('button');button.textContent='Export JSON';
-    button.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));
-      const a=document.createElement('a');a.href=url;a.download='session-'+s.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);};
-    row.append(label,button);el('history').append(row);
+    row.textContent=new Date(s.started).toLocaleString()+' · '+s.mode;
+    el('history').append(row);
   }
 }
 function announce(text){
@@ -71,6 +69,7 @@ function announce(text){
 }
 function modeView(next){
   mode=next;const cal=mode==='Calibration';
+  if(cal)livePracticeChart.hide();
   el('calibrationProgress').hidden=!cal;el('ratings').hidden=!cal;el('settings').hidden=cal;el('practiceDuration').hidden=cal || !!run;
   el('guide').textContent=cal?'21 minutes · Settle, breathe normally, then compare five rates. The H10 measures heartbeats; the pacer sets the breathing target.':'Breathe in as the tone rises. Breathe out as it falls.';
   el('start').textContent='Start '+mode.toLowerCase();
@@ -130,6 +129,7 @@ function sync(){
 }
 function finish(outcome){
   if(!run)return;
+  livePracticeChart.finish(player.currentTime);
   sync();closeStage(outcome);const record=run;run=null;last=record;player.pause();
   record.stages=record.stages.slice(0,stageIndex+1);el('timeline').hidden=true;el('next').textContent='';
   player.removeAttribute('src');player.load();URL.revokeObjectURL(audioURL);audioURL=null;
@@ -168,6 +168,7 @@ async function start(rates,preview=false){
   run.preview=preview;run.sound={tone:el('tone').value,background:el('bed').value,level:Number(el('level').value)};
   last=run;stageIndex=0;speakPhase='';message('');el('report').textContent='';el('repeat').hidden=el('savePace').hidden=true;
   audioURL=URL.createObjectURL(wave(stages));player.src=audioURL;
+  livePracticeChart.start(!preview && mode==='Practice'?stages[0].seconds:0);
   enter();player.play().catch(e=>{if(run)message('Audio could not start. Tap Resume. '+e.message);});controls();tick();
 }
 function ratings(){
@@ -181,8 +182,9 @@ function ratings(){
   }
 }
 function tick(){
-  if(signalAt && performance.now()-signalAt>3500)el('signal').textContent='Connected · waiting for fresh measurements';
+  checkStrapSignal();
   if(!run)return;
+  livePracticeChart.tick(player.currentTime);
   sync();const s=run.stages[stageIndex], t=Math.max(0,player.currentTime-s.offset);
   const phase=s.pattern?phaseAt(s.pattern,t):'Breathe normally';
   const show=!!s.pattern&&el('visual').checked;el('timeline').hidden=!show;
@@ -197,21 +199,82 @@ function tick(){
     const expansion=p<i?p/i:p<i+h?1:p<i+h+e?1-(p-i-h)/e:0;scale=.65+.35*expansion;}
   el('disc').style.transform='scale('+(el('visual').checked?scale:.78)+')';
 }
+let subscription=null;
+let disconnectReason='';
+const strapHelp='Moisten the strap electrodes and close other apps using the H10.';
+
+function sensorStatus(text){
+  if(el('signal').textContent!==text)el('signal').textContent=text;
+}
+function markSensorGap(){
+  if(run && !run.preview && !player.paused){
+    run.stages[stageIndex].interrupted=true;
+    if(run.mode==='Practice')livePracticeChart.gap(player.currentTime);
+  }
+}
+function checkStrapSignal(now=performance.now()){
+  const sub=subscription;
+  if(!sub || !sub.ready || !sub.device.gatt.connected)return;
+  const silent=now-(sub.lastPacket ?? sub.started);
+  if(silent<=3500)return;
+  if(sub.lastPacket!==null && !sub.gap){
+    sub.gap=true;markSensorGap();
+  }
+  if(silent<8000){
+    if(sub.lastPacket!==null)sensorStatus('H10 connected. Waiting for the next measurement.');
+    return;
+  }
+  if(!sub.retried){
+    sub.retried=true;
+    restartNotifications(sub);
+    return;
+  }
+  if(!sub.restarting)sensorStatus(sub.recoveryError ||
+    (sub.count?'H10 stopped sending measurements. ':'H10 connected, but no measurements arrived. ')+strapHelp+' Then disconnect and reconnect.');
+}
+async function restartNotifications(sub){
+  sub.restarting=true;
+  sensorStatus('H10 is connected but silent. Restarting heart-rate notifications.');
+  try{
+    await sub.characteristic.stopNotifications();
+    if(sub!==subscription)return;
+    await sub.characteristic.startNotifications();
+  }catch(e){
+    if(sub===subscription){
+      sub.recoveryError='Could not restart H10 notifications. '+e.message+' Disconnect and reconnect the strap.';
+      sensorStatus(sub.recoveryError);
+    }
+  }finally{sub.restarting=false;}
+}
 function packet(event){
-  signalAt=performance.now();const view=event.target.value;
+  const sub=subscription;
+  if(!sub || event.target!==sub.characteristic || !sub.device.gatt.connected)return;
+  const view=event.target.value;
+  if(!view)return;
+  sub.lastPacket=performance.now();sub.count++;sub.gap=false;sub.recoveryError='';
   const bytes=new Uint8Array(view.buffer,view.byteOffset,view.byteLength);
   let data;try{data=parseHR(bytes);}catch{data={rr:[],parseError:true};}
-  el('signal').textContent=data.parseError?'Malformed measurement':data.contact===false?'Poor electrode contact':data.bpm+' bpm · '+data.rr.length+' RR in last packet';
+  sensorStatus(data.parseError?'H10 sent an unreadable measurement.':
+    data.contact===false?'H10 reports poor electrode contact. Moisten and adjust the strap.':
+    data.bpm+' bpm · '+(data.rr.length?data.rr.length+' RR in last packet':'Heart rate received; no RR intervals in this packet'));
   if(!run || run.preview || player.paused || player.ended || player.seeking)return;
   sync();const s=run.stages[stageIndex];
-  s.rawPackets.push({...data,t:player.currentTime-s.offset,arrivalUptime:performance.now()/1000,payloadHex:Array.from(bytes,n=>n.toString(16).padStart(2,'0')).join('')});
+  s.rawPackets.push({...data,t:player.currentTime-s.offset,arrivalUptime:sub.lastPacket/1000,payloadHex:Array.from(bytes,n=>n.toString(16).padStart(2,'0')).join('')});
+  if(run.mode==='Practice')livePracticeChart.packet(player.currentTime,data);
+}
+function clearSubscription(){
+  if(reading)reading.removeEventListener('characteristicvaluechanged',packet);
+  subscription=null;reading=null;
 }
 function strapDisconnected(event){
-  if(event.target!==sensor)return;
-  if(reading)reading.removeEventListener('characteristicvaluechanged',packet);
-  reading=null;signalAt=0;el('signal').textContent='H10 disconnected';el('connect').textContent='Reconnect strap';
-  el('chooseStrap').hidden=false;
-  if(run)run.stages[stageIndex].interrupted=true;
+  if(event.target!==sensor || sensor.gatt.connected)return;
+  const count=subscription?.count || 0;
+  clearSubscription();
+  sensorStatus(disconnectReason || (count?'H10 connection lost after '+count+' measurement'+(count===1?'':'s')+'. Reconnect when ready.':
+    'H10 disconnected before the first measurement. '+strapHelp+' Then reconnect.'));
+  disconnectReason='';
+  el('connect').textContent='Reconnect strap';el('chooseStrap').hidden=false;
+  markSensorGap();
 }
 async function restoreStrap(){
   try{
@@ -228,18 +291,43 @@ async function restoreStrap(){
 async function connect(choose=false){
   el('connect').disabled=true;
   el('chooseStrap').disabled=true;
+  let step='Choose a strap';
   try{
-    if(sensor && sensor.gatt.connected){sensor.gatt.disconnect();return;}
-    if(choose || !sensor)sensor=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'Polar H10',services:['heart_rate']}]});
+    if(sensor && sensor.gatt.connected){
+      disconnectReason='H10 disconnected by you.';sensor.gatt.disconnect();return;
+    }
+    if(choose || !sensor){
+      const next=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'Polar H10'}],optionalServices:['heart_rate']});
+      if(sensor)sensor.removeEventListener('gattserverdisconnected',strapDisconnected);
+      sensor=next;
+    }
+    disconnectReason='';clearSubscription();
     sensor.addEventListener('gattserverdisconnected',strapDisconnected);
-    const gatt=await sensor.gatt.connect();const service=await gatt.getPrimaryService('heart_rate');
-    reading=await service.getCharacteristic('heart_rate_measurement');reading.addEventListener('characteristicvaluechanged',packet);
-    await reading.startNotifications();el('signal').textContent='Connected · waiting for beats';el('connect').textContent='Disconnect strap';
-    el('chooseStrap').hidden=true;
+    step='Connect to H10';sensorStatus('Connecting to H10…');
+    const gatt=await sensor.gatt.connect();
+    step='Find the heart-rate service';sensorStatus('Connected. Finding heart-rate service…');
+    const service=await gatt.getPrimaryService('heart_rate');
+    step='Find heart-rate measurements';
+    reading=await service.getCharacteristic('heart_rate_measurement');
+    step='Subscribe to heart-rate measurements';sensorStatus('Enabling heart-rate notifications…');
+    const sub={device:sensor,characteristic:reading,ready:false,count:0,lastPacket:null,retried:false,gap:false};
+    subscription=sub;
+    reading.addEventListener('characteristicvaluechanged',packet);
+    await reading.startNotifications();
+    if(sub!==subscription || !sensor.gatt.connected)return;
+    sub.started=performance.now();sub.ready=true;
+    if(!sub.count)sensorStatus('H10 connected. Waiting for its first heart-rate measurement.');
+    el('connect').textContent='Disconnect strap';el('chooseStrap').hidden=true;
     try{localStorage.setItem('resonance.strapId',sensor.id);}catch{}
-  }catch(e){if(sensor && sensor.gatt.connected)sensor.gatt.disconnect();message('Bluetooth: '+e.message);}
-  finally{el('connect').disabled=false;el('chooseStrap').disabled=false;
-    if(sensor && !sensor.gatt.connected){el('chooseStrap').hidden=false;el('connect').textContent='Reconnect strap';}}
+  }catch(e){
+    if(step==='Choose a strap' && e.name==='NotFoundError')return;
+    const detail=step+' failed. '+e.message;
+    clearSubscription();sensorStatus(detail);
+    if(sensor?.gatt.connected){disconnectReason=detail;sensor.gatt.disconnect();}
+  }finally{
+    el('connect').disabled=false;el('chooseStrap').disabled=false;
+    if(sensor && !sensor.gatt.connected){el('chooseStrap').hidden=false;el('connect').textContent='Reconnect strap';}
+  }
 }
 el('start').onclick=()=>start();el('practice').onclick=()=>modeView('Practice');el('calibration').onclick=()=>modeView('Calibration');
 el('connect').onclick=()=>connect();
@@ -256,8 +344,8 @@ for(const id of ['tone','bed','level']){
 Promise.all([loadSound(el('tone').value),loadSound(el('bed').value)]).catch(()=>{});
 if(!navigator.bluetooth){el('connect').disabled=true;el('signal').textContent=/CriOS/.test(navigator.userAgent)?'Chrome on iPhone and iPad supports audio practice only. To record H10 beats on iPhone, use the native Resonance app.':'Audio practice is available. To record H10 beats, use a browser with Web Bluetooth or the native iPhone app.';}
 el('stop').onclick=()=>finish('stopped');player.onended=()=>finish('completed');
-player.onpause=()=>{if(run&&!player.ended){run.stages[stageIndex].interrupted=true;controls();if('speechSynthesis'in window)speechSynthesis.cancel();}};
-player.onplay=()=>{controls();if(audioFocus)audioFocus.postMessage('playing');};
+player.onpause=()=>{if(run&&!player.ended){livePracticeChart.pause(player.currentTime);run.stages[stageIndex].interrupted=true;controls();if('speechSynthesis'in window)speechSynthesis.cancel();}};
+player.onplay=()=>{livePracticeChart.resume(player.currentTime);controls();if(audioFocus)audioFocus.postMessage('playing');};
 el('pause').onclick=()=>{if(player.paused)player.play().catch(e=>message(e.message));else player.pause();};
 el('skip').onclick=()=>{
   sync();if(!run.stages[stageIndex].rate)return;

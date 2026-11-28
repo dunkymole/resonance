@@ -10,7 +10,7 @@ jobs:
       - run: node tests/core.test.js
       - run: brew install xcodegen
       - run: xcodegen generate
-      - name: Run practice and export test on iPhone Simulator
+      - name: Run practice and local recording test on iPhone Simulator
         run: |
           device=$(xcrun simctl list devices available --json | jq -r '[.devices[] | .[] | select(.name | startswith("iPhone"))][0].udid')
           xcodebuild test -project Resonance.xcodeproj -scheme Resonance -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO

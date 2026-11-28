@@ -1,7 +1,7 @@
 name: Test cross-platform app
 on:
   push:
-    paths: ['web/**','index.html','sw.js','App/core.js','App/Sounds/**','tests/web.cjs','.github/workflows/web.yml']
+    paths: ['web/**','index.html','sw.js','App/core.js','App/live.js','App/Sounds/**','tests/**','.github/workflows/web.yml']
   workflow_dispatch:
 jobs:
   browser:
@@ -17,5 +17,6 @@ jobs:
       - run: npm install --no-save playwright@1.56.1
       - run: npx playwright install chromium
       - run: node tests/core.test.js
+      - run: node tests/chart.cjs
       - run: node tests/web.cjs
 

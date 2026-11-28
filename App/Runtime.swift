@@ -5,8 +5,10 @@ import CoreBluetooth
 final class Core {
     let js = JSContext()!
     init() {
-        let url = Bundle.main.url(forResource: "core", withExtension: "js")!
-        js.evaluateScript(try! String(contentsOf: url, encoding: .utf8))
+        for resource in ["core","live"] {
+            let url = Bundle.main.url(forResource:resource,withExtension:"js")!
+            js.evaluateScript(try! String(contentsOf:url,encoding:.utf8))
+        }
     }
     func recording(_ name: String) -> [Int16]? {
         if name == "off" {return [0]}
@@ -31,13 +33,14 @@ final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     private let measurement = CBUUID(string: "2A37")
     var status: (String) -> Void = { _ in }
     var receive: (Data) -> Void = { _ in }
+    var signalLost: () -> Void = {}
     func connect() {
         scanning = true
         if central == nil { central = CBCentralManager(delegate: self, queue: .main) }
         else { centralManagerDidUpdateState(central) }
     }
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
-        guard central.state == .poweredOn else { status("Bluetooth unavailable (\(central.state.rawValue))"); return }
+        guard central.state == .poweredOn else { signalLost(); status("Bluetooth unavailable (\(central.state.rawValue))"); return }
         if scanning && device == nil {
             status("Looking for a worn Polar H10…")
             central.scanForPeripherals(withServices: [service])
@@ -62,6 +65,7 @@ final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     }
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         device = nil
+        signalLost()
         status("H10 disconnected")
         if scanning { central.scanForPeripherals(withServices: [service]) }
     }
@@ -74,6 +78,7 @@ final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         peripheral.setNotifyValue(true, for: c)
     }
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
+        if !characteristic.isNotifying {signalLost()}
         status(characteristic.isNotifying ? "H10 connected · waiting for beats" : "Could not subscribe to H10")
     }
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {

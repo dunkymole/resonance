@@ -46,6 +46,6 @@ assert.deepStrictEqual(compare([rec]).retest,[5,6]);
 assert.strictEqual(plan([5,6]).reduce((total,s)=>total+s.seconds,0),540);
 assert.strictEqual(compare([rec,{...rec,started:'2026-01-02T10:00:00Z'}]).rate,6);
 assert(!compare([{...rec,ratings:{}}]).rate);
-const exportFixture=JSON.parse(JSON.stringify({schema:1,stages:[{rawPackets:packets,analysis:a}]}));
-assert.deepStrictEqual(exportFixture.stages[0].rawPackets,packets);
+const storedFixture=JSON.parse(JSON.stringify({schema:1,stages:[{rawPackets:packets,analysis:a}]}));
+assert.deepStrictEqual(storedFixture.stages[0].rawPackets,packets);
 console.log('Passed timing, RR flags and batching, dropouts, quality gates, comparisons and JSON round-trip');

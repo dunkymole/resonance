@@ -20,7 +20,18 @@ async function main(){
       await page.addInitScript(()=>{
         const device=new EventTarget(), measurement=new EventTarget();
         device.id='fixture-h10';
-        measurement.startNotifications=async()=>measurement;
+        window.subscriptionStarts=0;window.subscriptionStops=0;
+        window.emitHeart=bytes=>{
+          measurement.value=new DataView(Uint8Array.from(bytes).buffer);
+          measurement.dispatchEvent(new Event('characteristicvaluechanged'));
+        };
+        measurement.startNotifications=async()=>{
+          window.subscriptionStarts++;
+          if(window.earlyHeart)window.emitHeart([0,62]);
+          return measurement;
+        };
+        measurement.stopNotifications=async()=>{window.subscriptionStops++;return measurement;};
+        window.dropStrap=()=>device.gatt.disconnect();
         device.gatt={
           connected:false,
           async connect(){this.connected=true;return this;},
@@ -33,13 +44,29 @@ async function main(){
         }});
       });
       await page.goto('http://127.0.0.1:'+server.address().port+'/');
+      await require('./themes.cjs')(page);
+      await page.evaluate(()=>{window.earlyHeart=true;});
       await page.getByText('Connect strap',{exact:true}).click();
+      await page.waitForFunction(()=>document.querySelector('#signal').textContent.includes('62 bpm'));
+      assert.match(await page.textContent('#signal'),/no RR intervals/);
+      await page.evaluate(()=>window.emitHeart([16,63,0,4]));
+      assert.match(await page.textContent('#signal'),/63 bpm.*1 RR/);
       await page.getByText('Disconnect strap',{exact:true}).click();
       await page.getByText('Reconnect strap',{exact:true}).click();
       assert.equal(await page.evaluate(()=>window.chooserCalls),1);
       await page.reload();
       await page.getByText('Reconnect strap',{exact:true}).click();
       assert.equal(await page.evaluate(()=>window.chooserCalls),0);
+      await page.evaluate(()=>checkStrapSignal(performance.now()+9000));
+      await page.waitForFunction(()=>window.subscriptionStarts===2);
+      await page.evaluate(()=>checkStrapSignal(performance.now()+18000));
+      assert.equal(await page.evaluate(()=>window.subscriptionStops),1);
+      assert.match(await page.textContent('#signal'),/no measurements arrived/);
+      await page.evaluate(()=>window.dropStrap());
+      assert.match(await page.textContent('#signal'),/before the first measurement/);
+      await page.getByText('Reconnect strap',{exact:true}).click();
+      await page.evaluate(()=>window.emitHeart([16,67,0,4,128,3]));
+      assert.match(await page.textContent('#signal'),/67 bpm.*2 RR/);
       assert.equal(await page.inputValue('#tone'),'bells');
       assert.deepEqual(await Promise.all(['#inhale','#exhale'].map(id=>page.inputValue(id))),['4','6']);
       const duration=page.locator('#minutes');
@@ -71,12 +98,24 @@ async function main(){
       await page.click('#stop');assert.equal(await page.locator('.record').count(),0);
       await page.click('#start');
       await page.waitForFunction(()=>!player.paused && player.currentTime>0);
-      await page.evaluate(()=>packet({target:{value:new DataView(Uint8Array.of(16,70,0,4,128,3).buffer)}}));
+      await page.getByText('Reconnect strap',{exact:true}).click();
+      await page.evaluate(()=>window.emitHeart([16,70,0,4,128,3]));
+      assert(await page.locator('#practiceChart').isVisible());
+      assert.equal(await page.textContent('#telemetryHR'),'70');
+      await page.waitForFunction(()=>document.querySelector('#telemetryPlot .trace-hr')?.getAttribute('d')?.startsWith('M'));
+      assert.equal(await page.textContent('#telemetryHRV'),'—');
       await page.click('#pause'); await page.waitForFunction(()=>player.paused);
+      await page.getByText('Practice paused',{exact:true}).waitFor();
       await page.click('#pause'); await page.waitForFunction(()=>!player.paused);
       await page.click('#stop');
-      const downloading=page.waitForEvent('download');await page.getByText('Export JSON',{exact:true}).click();
-      const data=JSON.parse(fs.readFileSync(await (await downloading).path(),'utf8'));
+      await page.locator('.record').first().waitFor();
+      const data=await page.evaluate(async()=>{
+        const db=await database;
+        return new Promise((resolve,reject)=>{
+          const request=db.transaction('sessions').objectStore('sessions').get(last.id);
+          request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+        });
+      });
       assert.equal('notes' in data,false);
       assert.deepEqual(data.stages[0].rawPackets[0].rr,[1024,896]);assert.equal(data.stages[0].interrupted,true);
       assert.equal(data.sound.tone,'bells');assert.equal(data.sound.background,'rain');
@@ -88,8 +127,8 @@ async function main(){
       await page.waitForFunction(()=>stageIndex===2);
       await page.click('#skip');await page.locator('#ratings select').selectOption('2');await page.click('#stop');
       await page.evaluate(()=>navigator.serviceWorker.ready);
-      await context.setOffline(true);await page.reload();await page.getByText('Export JSON',{exact:true}).first().waitFor();
-      assert.equal(await page.getByText('Export JSON',{exact:true}).count(),2);
+      await context.setOffline(true);await page.reload();await page.locator('.record').nth(1).waitFor();
+      assert.equal(await page.locator('.record').count(),2);
       await page.evaluate(async()=>{
         for(const [id,day] of [['a','2026-01-01'],['b','2026-01-08'],['c','2026-01-08']]){
           const stages=[5,6].map(rate=>({rate,outcome:'completed',analysis:{eligible:true,amplitude:rate===5?12:6,concentration:rate===5?.85:.5,coverage:1}}));

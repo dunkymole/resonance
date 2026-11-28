@@ -23,6 +23,7 @@ jobs:
           test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist")" = iPhoneOS
           lipo "$app/Resonance" -verify_arch arm64
           test -s "$app/core.js"
+          test -s "$app/live.js"
           mkdir Payload
           cp -R "$app" Payload/
           zip -qry Resonance.ipa Payload
