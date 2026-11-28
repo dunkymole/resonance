@@ -39,8 +39,11 @@ SwiftUI, AVAudioPlayer with an AVAudioSession playback category, Core Bluetooth 
 - [Apple playback category](https://developer.apple.com/documentation/avfaudio/avaudiosession/category-swift.struct/playback)
 - [Apple background Bluetooth processing](https://developer.apple.com/library/archive/documentation/NetworkingInternetWeb/Conceptual/CoreBluetooth_concepts/CoreBluetoothBackgroundProcessingForIOSApps/PerformingTasksWhileYourAppIsInTheBackground.html)
 - [Primary experimental protocol](https://doi.org/10.1007/s10484-025-09687-0)
+- [Primary study using the same five two-minute paces](https://doi.org/10.14814/phy2.14295)
+- [Practical protocol specifying two-minute rests](https://doi.org/10.3389/fnins.2020.570400)
+- [Primary test–retest study of pace stability](https://doi.org/10.1038/s41598-021-87867-8)
 
-The primary study used descending two-minute trials and independent respiration and ECG measurements. The settling time, rest schedule, comfort questions, quality thresholds and two-day comparison here are product choices. They have not been validated together. The H10 intervals alone cannot confirm how you breathed or establish a medically definitive resonance frequency.
+The primary studies used two-minute trials and independent respiration measurements. Two-minute rests follow the published practical guide; some experiments used consecutive trials. The settling time, comfort scale, quality thresholds and two-day decision rule are product choices. They have not been validated together. The H10 intervals alone cannot confirm how you breathed or establish a medically definitive resonance frequency.
 
 ## Data and interpretation
 
