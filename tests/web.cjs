@@ -50,8 +50,11 @@ async function main(){
     const unsupported=await phone.newPage();
     await unsupported.addInitScript(()=>Object.defineProperty(navigator,'bluetooth',{value:undefined}));
     await unsupported.goto('http://127.0.0.1:'+server.address().port+'/');
-    for(const id of ['calibration','calibrationProgress','strapPanel','connect'])
+    for(const id of ['calibration','calibrationProgress','signal','connect','chooseStrap'])
       assert.equal(await unsupported.locator('#'+id).isVisible(),false,'unsupported browser hides '+id);
+    assert(await unsupported.getByRole('heading',{name:'Optional heart strap'}).isVisible());
+    assert(await unsupported.locator('#strapPlatform a').isVisible());
+    assert.match(await unsupported.locator('#strapIntro').innerText(),/pace for resonance breathing/i);
     await unsupported.click('#start');
     await unsupported.waitForFunction(()=>run?.mode==='Practice' && !player.paused);
     assert.equal(await unsupported.locator('#practiceChart').isVisible(),false);

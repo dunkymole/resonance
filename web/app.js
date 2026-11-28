@@ -105,7 +105,9 @@ function controls(){
   const cal=mode==='Calibration',prep=cal&&!run,active=!!run&&!run.preview;
   const slot=el(prep?'calStrapSlot':'practiceStrapSlot');
   if(el('strapPanel').parentElement!==slot)slot.append(el('strapPanel'));
-  el('practiceStrapSlot').hidden=!supportsStrap||prep;
+  el('practiceStrapSlot').hidden=prep;
+  el('strapControls').hidden=!supportsStrap;
+  el('strapPlatform').hidden=supportsStrap;
   el('practiceStrapSlot').parentElement.hidden=!supportsStrap&&active;
   el('calPrep').hidden=!prep;
   el('calibrationProgress').hidden=!prep;

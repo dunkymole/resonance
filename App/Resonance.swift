@@ -87,7 +87,7 @@ struct PracticeView: View {
                 if !calibrating || session.active {
                     Section("Polar H9 / H10") {
                         if !session.hasLiveIntervals && !calibrating {
-                            Text("Connect a chest strap for live heart rate, heart rate variability (HRV), and breathing pace calibration.")
+                            Text("Find a pace for resonance breathing. A Polar H9 or H10 shows which breathing pace brings out a stronger, more regular rise and fall in your heart rate. If that response repeats on another day and the pace feels comfortable, save it for daily practice.")
                                 .font(.subheadline)
                         }
                         if session.signal != "Strap disconnected" || calibrating {
@@ -133,7 +133,7 @@ struct PracticeView: View {
                             Link("Research on breathing and stress", destination: URL(string: "https://pubmed.ncbi.nlm.nih.gov/36624160/")!)
                         }
                         if calibrating {
-                            Text("Estimate a comfortable training pace. The strap measures heartbeats. Actual breathing is unmeasured.")
+                            Text("Compare the heart-rate rhythm at each paced breathing rate. The strap measures your heartbeats; the pacer sets the breathing target.")
                             Text("Rate comfort during each rest or after the session.")
                         }
                     }
