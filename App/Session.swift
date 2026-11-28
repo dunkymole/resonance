@@ -12,7 +12,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var title = "Ready"
     @Published var phase = ""
     @Published var cycleProgress = 0.0
-    @Published var nextCue = ""
+    @Published var stageSecondsLeft = 0
     var tone = "bells", background = "stream", backgroundLevel = 0.35
     private var isCalibration = false
     private(set) var isPreview = false
@@ -149,9 +149,8 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         let position = (current["pattern"] as? [Double]).flatMap {core.call("breathPosition",[$0,player.currentTime])?.toDictionary()}
         let next = position?["name"] as? String ?? "Breathe normally"
         cycleProgress=position?["cycleProgress"] as? Double ?? 0
-        if let name=position?["next"] as? String, let left=position?["left"] as? Double {
-            nextCue=String(format:"%@ in %.1f s",name,left)
-        } else {nextCue=""}
+        let remaining = max(0, Int(ceil(player.duration - player.currentTime)))
+        if remaining != stageSecondsLeft { stageSecondsLeft = remaining }
         if haptics, phase != next, UIApplication.shared.applicationState == .active { UIImpactFeedbackGenerator(style:.soft).impactOccurred() }
         phase=next
     }

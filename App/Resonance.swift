@@ -36,10 +36,12 @@ struct PracticeView: View {
                 Section {
                     Text(session.title).font(.title2.bold())
                     if session.active {
-                        Text(session.paused ? "Paused" : session.phase).font(.largeTitle)
                         if let pattern=session.current["pattern"] as? [Double] {
-                            BreathTrack(pattern:pattern, progress:session.cycleProgress,theme:theme)
-                            Text(session.nextCue).monospacedDigit()
+                            BreathDial(pattern:pattern, progress:session.cycleProgress,
+                                       phase:session.paused ? "Paused" : session.phase,
+                                       secondsLeft:session.stageSecondsLeft, theme:theme)
+                        } else {
+                            Text(session.paused ? "Paused" : session.phase).font(.largeTitle)
                         }
                         Button(session.paused ? "Resume" : "Pause") {session.pauseResume()}
                         if session.rateKey != nil {Button("Skip this rate") {session.advance("skipped")}}
@@ -179,28 +181,48 @@ struct PracticeView: View {
     }
 }
 
-struct BreathTrack: View {
+private struct BreathDial: View {
     let pattern: [Double]
     let progress: Double
+    let phase: String
+    let secondsLeft: Int
     let theme: PracticeTheme
-    private let names=["Inhale","Hold","Exhale","Hold"]
     var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment:.leading) {
-                HStack(spacing:0) {
-                    ForEach(pattern.indices,id:\.self) { i in
-                        if pattern[i]>0 {
-                            Text(names[i]).font(.caption2).lineLimit(1)
-                                .frame(width:geometry.size.width*pattern[i]/pattern.reduce(0,+),height:24)
-                                .foregroundStyle(theme.primaryInk)
-                                .background(i==0 ? theme.primary : i==2 ? Color.white : Color(white:0.78))
-                                .clipped()
-                        }
-                    }
+        ZStack {
+            Canvas { context, size in
+                let centre = CGPoint(x:size.width/2, y:size.height/2)
+                let radius = min(size.width,size.height)/2 - 12
+                let total = pattern.reduce(0,+)
+                guard radius > 0, total > 0 else { return }
+                var start = 0.0
+                for (index, seconds) in pattern.enumerated() where seconds > 0 {
+                    let sweep = seconds/total * 360
+                    let inset = min(0.8, sweep/6)
+                    var arc = Path()
+                    arc.addArc(center:centre, radius:radius,
+                               startAngle:.degrees(start + inset - 90),
+                               endAngle:.degrees(start + sweep - inset - 90), clockwise:false)
+                    let color = index == 0 ? theme.primary : index == 2 ? theme.primary.opacity(0.63) : Color.white.opacity(0.4)
+                    context.stroke(arc, with:.color(color), lineWidth:9)
+                    start += sweep
                 }
-                Rectangle().frame(width:3,height:32).offset(x:max(0,(geometry.size.width-3)*progress))
+                let angle = progress * 2 * Double.pi
+                let x = centre.x + radius * CGFloat(sin(angle))
+                let y = centre.y - radius * CGFloat(cos(angle))
+                let marker = Path(ellipseIn:CGRect(x:x-7, y:y-7, width:14, height:14))
+                context.fill(marker, with:.color(.white))
+                context.stroke(marker, with:.color(theme.pacer), lineWidth:2)
             }
-        }.frame(height:32).accessibilityLabel("Breath cycle progress").accessibilityValue(Text("\(Int(progress*100)) percent"))
+            VStack(spacing:4) {
+                Text(phase).font(.system(.largeTitle, design:.serif)).lineLimit(1).minimumScaleFactor(0.65)
+                Text(String(format:"%d:%02d",secondsLeft/60,secondsLeft%60)).monospacedDigit()
+                    .accessibilityLabel("Time remaining")
+                    .accessibilityValue("\(secondsLeft) seconds")
+            }.padding(.horizontal,26)
+        }
+        .aspectRatio(1, contentMode:.fit)
+        .frame(maxWidth:250)
+        .frame(maxWidth:.infinity)
     }
 }
 

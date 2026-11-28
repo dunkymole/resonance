@@ -71,22 +71,25 @@ button:disabled, button:disabled:hover, select:disabled, fieldset:disabled input
 :where(button,select,input,summary,a):focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .pacer :where(button,select,input,summary,a):focus-visible { outline-color: var(--pacer-focus); }
 .orbit {
-  width: min(15.75rem,60vw); aspect-ratio: 1; margin: clamp(1.65rem,4vw,3rem) auto 1rem;
+  width: min(18rem,68vw,100%); aspect-ratio: 1; margin: clamp(1.65rem,4vw,3rem) auto 1rem;
   position: relative; display: grid; place-items: center; border: 1px solid color-mix(in srgb,var(--pacer-muted) 50%,var(--pacer)); border-radius: 50%;
 }
 .orbit::before { content: ""; position: absolute; inset: 5%; border-radius: inherit; border: 1px dashed color-mix(in srgb,var(--pacer-muted) 38%,var(--pacer)); }
+.orbit:has(#phaseRing:not([hidden])) { border-color: transparent; }
+.orbit:has(#phaseRing:not([hidden]))::before { display: none; }
+#phaseRing, #phaseRing svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.phase-arc { fill: none; stroke: var(--phase-a); stroke-width: 7; }
+.phase-arc[data-phase="Exhale"] { stroke: var(--phase-b); }
+.phase-arc[data-phase^="Hold"] { stroke: var(--pacer-focus); }
+#phaseLabels { fill: var(--pacer-muted); font: 600 11px system-ui,sans-serif; letter-spacing: .04em; }
+#phaseMarker { fill: var(--pacer-ink); stroke: var(--pacer); stroke-width: 2.5; }
 .disc { position: absolute; inset: 7%; border-radius: 50%; background: radial-gradient(ellipse at 34% 25%,var(--orb),var(--pacer) 92%); border: 1px solid var(--orb); transform: scale(.78); }
+.orbit:has(#phaseRing:not([hidden])) .disc { inset: 15%; }
 .centre { position: relative; }
 .centre h1 { margin: 0; font: 500 clamp(2.2rem,5vw,3.15rem)/1.1 Georgia,serif; letter-spacing: -.045em; }
-.centre span, #next, #durationValue { font-variant-numeric: tabular-nums; }
+.centre span, #durationValue { font-variant-numeric: tabular-nums; }
 .centre span, #guide, .learn { color: var(--pacer-muted); }
 #guide { max-width: 43ch; margin: .4rem auto 1rem; }
-#timeline { width: min(100%,28rem); position: relative; margin: .8rem auto .45rem; }
-#segments { display: flex; gap: 3px; }
-#segments span { min-width: 0; overflow: hidden; font-size: .82rem; font-weight: 600; color: var(--phase-ink); background: var(--phase-a); line-height: 1.85rem; border-radius: .4rem; }
-#segments span:nth-child(even) { background: var(--phase-b); }
-#cursor { position: absolute; width: 3px; top: -.25rem; bottom: -.25rem; background: var(--pacer-ink); box-shadow: 0 0 0 1px var(--pacer); }
-#next { color: var(--pacer-ink); }
 #practiceDuration { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: baseline; gap: .45rem 1.5rem; width: min(100%,19rem); margin: .3rem auto 1.3rem; text-align: left; }
 #durationValue { min-width: 5ch; text-align: right; white-space: nowrap; }
 #practiceDuration input { grid-column: 1/-1; width: 100%; margin: 0; accent-color: var(--primary); }
@@ -117,6 +120,8 @@ pre { white-space: pre-wrap; font: inherit; }
 }
 @media (forced-colors: active) {
   .modes [aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -3px; }
-  #cursor { background: Highlight; }
-  .disc, #segments span { border: 1px solid CanvasText; }
+  .phase-arc, .phase-arc[data-phase] { stroke: CanvasText; }
+  #phaseLabels { fill: CanvasText; }
+  #phaseMarker { fill: Highlight; stroke: Canvas; }
+  .disc { border: 1px solid CanvasText; }
 }

@@ -4,6 +4,38 @@ const assert=require('node:assert/strict');
 const {chromium,devices}=require('playwright');
 const mime={'.js':'application/javascript','.css':'text/css','.html':'text/html','.webmanifest':'application/manifest+json','.png':'image/png'};
 const root=path.resolve(__dirname,'..');
+async function checkRing(page, durations, readings){
+  const arcs=await page.locator('#phaseArcs .phase-arc').evaluateAll(paths=>paths.map(path=>({
+    phase:path.dataset.phase,length:path.getTotalLength()
+  })));
+  const phases=['Inhale','Hold in','Exhale','Hold out'];
+  assert.deepEqual(arcs.map(a=>a.phase),phases.filter((_,i)=>durations[i]>0));
+  const cycleLength=durations.reduce((a,b)=>a+b);
+  const ringLength=arcs.reduce((total,arc)=>total+arc.length,0);
+  for(const arc of arcs){
+    assert(Math.abs(arc.length/ringLength-durations[phases.indexOf(arc.phase)]/cycleLength)<.02,
+      'arc length matches '+arc.phase+' duration');
+  }
+  // Read the rendered marker against the same audio clock that drives practice.
+  const positions=await page.evaluate(times=>{
+    let seconds=0;
+    Object.defineProperty(player,'currentTime',{configurable:true,get:()=>seconds});
+    try {
+      return times.map(time=>{
+        seconds=time;tick();
+        const dot=document.querySelector('#phaseMarker'),bounds=dot.ownerSVGElement.viewBox.baseVal;
+        const x=dot.cx.baseVal.value-(bounds.x+bounds.width/2);
+        const y=dot.cy.baseVal.value-(bounds.y+bounds.height/2);
+        return {angle:Math.atan2(x,-y),phase:document.getElementById('phase').textContent};
+      });
+    }finally{delete player.currentTime;tick();}
+  },readings.map(([time])=>time));
+  for(const [i,[time,phase]] of readings.entries()){
+    const difference=positions[i].angle-time/cycleLength*2*Math.PI;
+    assert.equal(positions[i].phase,phase);
+    assert(Math.abs(Math.atan2(Math.sin(difference),Math.cos(difference)))<.015,'clockwise marker at '+time);
+  }
+}
 async function main(){
   const server=http.createServer((req,res)=>{
     const url=new URL(req.url,'http://localhost');
@@ -103,11 +135,18 @@ async function main(){
       });
       assert.equal(exactSolo,true,'solo WAV must contain only the selected instrument');
       await page.click('#stop');
+      assert.equal(await page.locator('#phaseRing').isVisible(),false);
+      await page.fill('#holdIn','1');await page.fill('#holdOut','1');
+      await page.click('#audition');await page.waitForFunction(()=>run?.preview && !player.paused);
+      await checkRing(page,[4,1,6,1],[[4.5,'Hold in'],[11.5,'Hold out']]);
+      await page.click('#stop');
+      await page.fill('#holdIn','0');await page.fill('#holdOut','0');
       await page.selectOption('#bed','ocean');await page.click('#audition');
       await page.waitForFunction(()=>run && !player.paused && run.sound.background==='ocean');await page.click('#stop');
       await page.selectOption('#bed','rain');
       await page.click('#audition');await page.waitForFunction(()=>!player.paused && player.currentTime>0);
-      assert.equal(await page.locator('#timeline').isVisible(),true);
+      assert.equal(await page.locator('#phaseRing').isVisible(),true);
+      assert.equal(await page.locator('#timeline, #next').count(),0);
       await page.selectOption('#tone','keys');await page.waitForFunction(()=>run && run.preview && !player.paused && run.sound.tone==='keys');
       await page.selectOption('#tone','rainstick');
       await page.waitForFunction(()=>run && run.preview && !player.paused && run.sound.tone==='rainstick');
@@ -139,12 +178,14 @@ async function main(){
       assert.equal(shoreSolo,true,'Shore wash plays a paced cue with the background off');
       await page.selectOption('#tone','bells');
       await page.click('#stop');
+      await page.selectOption('#bed','rain');
       assert.equal(await page.locator('#history, #buzz').count(),0);
       await page.evaluate(()=>{window.spoken=[];announce=text=>window.spoken.push(text);});
       await page.click('#start');
       assert.deepEqual(await page.evaluate(()=>window.spoken),[]);
       assert.equal(await page.textContent('#stop'),'Stop');
       await page.waitForFunction(()=>!player.paused && player.currentTime>0);
+      await checkRing(page,[4,0,6,0],[[2,'Inhale'],[4,'Exhale'],[9.99,'Exhale'],[10.01,'Inhale']]);
       await page.getByText('Reconnect strap',{exact:true}).click();
       await page.evaluate(()=>window.emitHeart([16,70,0,4,128,3]));
       assert(await page.locator('#practiceChart').isVisible());
@@ -172,6 +213,14 @@ async function main(){
       await page.waitForFunction(()=>document.querySelector('#telemetryPlot .trace-hrv')?.getAttribute('d')?.includes('L'));
       await page.click('#pause'); await page.waitForFunction(()=>player.paused);
       await page.getByText('Practice paused',{exact:true}).waitFor();
+      const frozen=await page.evaluate(async()=>{
+        const dot=document.getElementById('phaseMarker');
+        const point=()=>[dot.cx.baseVal.value,dot.cy.baseVal.value];
+        tick();const start=point();
+        await new Promise(resolve=>setTimeout(resolve,120));tick();
+        return [start,point()];
+      });
+      assert.deepEqual(frozen[0],frozen[1],'phase marker freezes with audio');
       await page.click('#pause'); await page.waitForFunction(()=>!player.paused);
       await page.click('#stop');
       assert.equal(await page.evaluate(async()=>{
@@ -186,6 +235,7 @@ async function main(){
       assert.equal(await duration.isVisible(),false);
       assert.equal(await page.locator('#review').isVisible(),false);await page.click('#start');
       await page.waitForFunction(()=>!player.paused && player.currentTime>0);
+      assert.equal(await page.locator('#phaseRing').isVisible(),false,'settling uses natural breathing');
       await page.evaluate(()=>{player.currentTime=182;});
       await page.waitForFunction(()=>{
         if(stageIndex!==2 || player.seeking || player.paused || player.currentTime<182)return false;

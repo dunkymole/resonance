@@ -9,8 +9,9 @@
 </header><main>
 <section class="pacer"><div class="modes" role="group" aria-label="Session mode"><button id="practice" aria-pressed="true">Practice</button><button id="calibration" aria-pressed="false">Calibration</button></div>
 
-<div class="orbit"><div class="disc" id="disc"></div><div class="centre"><h1 id="phase">Ready</h1><span id="clock"></span></div></div>
-<div id="timeline" hidden><div id="segments"></div><i id="cursor"></i></div><div id="next"></div>
+<div class="orbit"><div class="disc" id="disc"></div>
+<div id="phaseRing" hidden><svg viewBox="0 0 240 240" role="img" aria-labelledby="ringTitle"><title id="ringTitle">Breathing cycle</title><g id="phaseArcs"></g><g id="phaseLabels"></g><circle id="phaseMarker" cx="120" cy="15" r="5"/></svg></div>
+<div class="centre"><h1 id="phase" aria-live="polite">Ready</h1><span id="clock"></span></div></div>
 <p id="guide">Follow the rising notes in and the falling notes out.</p>
 <div id="practiceDuration"><label for="minutes">Session duration</label> <output id="durationValue" for="minutes">5 min</output><input form="settings" id="minutes" type="range" min="1" max="60" step="1" value="5" aria-valuetext="5 minutes"></div>
 <div class="actions"><button id="start">Start practice</button><button id="pause" hidden>Pause</button><button id="skip" hidden>Skip rate</button><button id="stop" hidden>Stop</button></div>

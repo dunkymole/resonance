@@ -105,10 +105,38 @@ function wave(stages){
   return new Blob([bytes],{type:'audio/wav'});
 }
 function stageLabel(s){return s.rate?s.rate+' breaths/min':s.name;}
+function ringPoint(turn,radius=105){
+  const angle=turn*2*Math.PI;
+  return [120+radius*Math.sin(angle),120-radius*Math.cos(angle)];
+}
+function phaseRing(pattern){
+  const ring=el('phaseRing'),arcs=el('phaseArcs'),labels=el('phaseLabels');
+  ring.hidden=!pattern;
+  arcs.replaceChildren();labels.replaceChildren();
+  if(!pattern)return;
+  const parts=phases(pattern),total=parts.reduce((sum,p)=>sum+p.seconds,0);
+  el('ringTitle').textContent='Clockwise breathing cycle. '+parts.map(p=>p.name+' '+Number(p.seconds.toFixed(1))+' seconds').join(', ')+'.';
+  const svgNS='http://www.w3.org/2000/svg';
+  let start=0;
+  for(const p of parts){
+    const span=p.seconds/total,end=start+span,mid=start+span/2;
+    // Cap the space at either end so even a tenth-second hold has a visible arc.
+    const gap=Math.min(.003,span*.15),from=start+gap,to=end-gap;
+    const path=document.createElementNS(svgNS,'path');
+    path.setAttribute('d','M '+ringPoint(from).join(' ')+' A 105 105 0 '+(to-from>.5?1:0)+' 1 '+ringPoint(to).join(' '));
+    path.setAttribute('class','phase-arc');path.dataset.phase=p.name;arcs.append(path);
+    if(span*2*Math.PI*90>=p.name.length*7+10){
+      const [x,y]=ringPoint(mid,90),label=document.createElementNS(svgNS,'text');
+      label.setAttribute('transform','translate('+x+' '+y+') rotate('+(mid*360+(mid>.25 && mid<=.75?180:0))+')');
+      label.setAttribute('text-anchor','middle');label.setAttribute('dominant-baseline','central');
+      label.textContent=p.name;labels.append(label);
+    }
+    start=end;
+  }
+}
 function enter(){
   const s=run.stages[stageIndex];s.outcome='active';
-  el('segments').replaceChildren();
-  if(s.pattern)for(const p of phases(s.pattern)){const seg=document.createElement('span');seg.textContent=p.name;seg.style.flex=String(p.seconds)+' 1 0';el('segments').append(seg);}
+  phaseRing(s.pattern);
   el('guide').textContent=stageLabel(s);
   if(run.mode==='Calibration' && !run.preview)announce(s.rate?'Trial. '+s.rate+' breaths per minute.':'Breathe normally. '+s.name+'.');
   controls();ratings();
@@ -131,7 +159,7 @@ function finish(outcome){
   if(!run)return;
   livePracticeChart.finish(player.currentTime);
   sync();closeStage(outcome);const record=run;run=null;player.pause();
-  record.stages=record.stages.slice(0,stageIndex+1);el('timeline').hidden=true;el('next').textContent='';
+  record.stages=record.stages.slice(0,stageIndex+1);phaseRing(null);
   player.removeAttribute('src');player.load();URL.revokeObjectURL(audioURL);audioURL=null;
   if('speechSynthesis' in window)speechSynthesis.cancel();
   modeView(mode);el('phase').textContent='Finished';el('clock').textContent='';el('disc').style.transform='';
@@ -182,22 +210,36 @@ function ratings(){
     select.onchange=()=>{last.ratings[s.rate]=Number(select.value);storeCalibration(last);};label.append(select);box.append(label);
   }
 }
+function drawPacer(){
+  const s=run.stages[stageIndex],t=Math.max(0,player.currentTime-s.offset);
+  const b=s.pattern?breathPosition(s.pattern,t):null;
+  const phase=player.paused?'Paused':b?b.name:'Breathe normally';
+  if(el('phase').textContent!==phase)el('phase').textContent=phase;
+  const left=Math.max(0,Math.ceil(s.seconds-t));
+  const time=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+  if(el('clock').textContent!==time)el('clock').textContent=time;
+  let scale=.78;
+  if(b){
+    const [x,y]=ringPoint(b.cycleProgress);
+    el('phaseMarker').setAttribute('cx',x);el('phaseMarker').setAttribute('cy',y);
+    const expansion=b.name==='Inhale'?b.phaseProgress:b.name==='Exhale'?1-b.phaseProgress:b.name==='Hold in'?1:0;
+    scale=.65+.35*expansion;
+  }
+  el('disc').style.transform='scale('+scale+')';
+}
+let pacerFrame=0;
+function animatePacer(){
+  pacerFrame=0;
+  if(!run || player.paused)return;
+  sync();drawPacer();
+  pacerFrame=requestAnimationFrame(animatePacer);
+}
 function tick(){
   checkStrapSignal();
   if(!run)return;
   livePracticeChart.tick(player.currentTime);
-  sync();const s=run.stages[stageIndex], t=Math.max(0,player.currentTime-s.offset);
-  const phase=s.pattern?phaseAt(s.pattern,t):'Breathe normally';
-  el('timeline').hidden=!s.pattern;
-  if(s.pattern){const b=breathPosition(s.pattern,t);el('cursor').style.left=b.cycleProgress*100+'%';el('next').textContent=b.next+' in '+b.left.toFixed(1)+' s';}
-  else el('next').textContent='';
-  el('phase').textContent=player.paused?'Paused':phase;
-  const left=Math.max(0,Math.ceil(s.seconds-t));
-  el('clock').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
-  let scale=.78;
-  if(s.pattern){const [i,h,e]=s.pattern, p=t%s.pattern.reduce((a,b)=>a+b,0);
-    const expansion=p<i?p/i:p<i+h?1:p<i+h+e?1-(p-i-h)/e:0;scale=.65+.35*expansion;}
-  el('disc').style.transform='scale('+scale+')';
+  sync();drawPacer();
+  if(!pacerFrame && !player.paused)pacerFrame=requestAnimationFrame(animatePacer);
 }
 let subscription=null;
 let attempt=null;
