@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const key = 'resonance.theme';
-  const colors = { tide: '#123d43', dusk: '#2b2544', dune: '#493629' };
+  const colors = { tide: '#123d43', dusk: '#2b2544', dune: '#493629', slopstrap: '#16132d' };
 
   function apply(value) {
     const theme = Object.hasOwn(colors, value) ? value : 'tide';

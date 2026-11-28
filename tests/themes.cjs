@@ -16,7 +16,7 @@ function contrast(a, b) {
 module.exports = async function checkThemes(page) {
   const theme = page.locator('#theme');
   assert.equal(await theme.inputValue(), 'tide');
-  for (const name of ['dusk', 'dune', 'tide']) {
+  for (const name of ['dusk', 'dune', 'slopstrap', 'tide']) {
     await theme.selectOption(name);
     await page.reload();
     assert.equal(await theme.inputValue(), name);

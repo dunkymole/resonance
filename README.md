@@ -12,7 +12,7 @@ A personal iPhone audio pacer with optional Polar H9 or H10 beat recording and g
 
 ## Run
 
-Choose **Tide**, **Dusk** or **Dune** from the theme selector. The app remembers your choice on this device.
+Choose **Tide**, **Dusk**, **Dune** or **Slopstrap** from the theme selector. The app remembers your choice on this device. Slopstrap adapts [Mike Lacher’s visual style](https://slopstrap.mikelacher.com/) using local theme styles for offline practice.
 
 ### Listen and see the next phase
 
