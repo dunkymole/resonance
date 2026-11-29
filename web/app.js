@@ -70,6 +70,7 @@ function announce(text){
   if('speechSynthesis' in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(text));}
 }
 function practiceGuide(){
+  if(el('tone').value==='bells')return 'Breathe in on the higher bell and out on the lower bell. A deeper bell marks a hold.';
   if(el('tone').value==='shorewash')return 'Breathe in with the brighter chord and out with the deeper chord.';
   return el('tone').value==='rainstick'?'Breathe in as the beads grow brighter. Breathe out as they grow softer and lower.':'Breathe in as the tone rises. Breathe out as it falls.';
 }

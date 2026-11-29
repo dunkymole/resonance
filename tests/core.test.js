@@ -10,7 +10,7 @@ for(const voice of voices){
  const samples=cycle([2.1,0,3.2,0],voice);
  assert.strictEqual(samples.length,5.3*audioHz);
  assert(samples.every(n=>Math.abs(n)<16000));
- for(const pattern of [[.5,.1,.5,.1],[4,0,6,0],[15,10,15,10],[4,0,6,.1],[30/6.5,0,30/6.5,0]]){
+ for(const pattern of [[.5,.1,.5,.1],[4,0,6,0],[5,0,7,0],[15,10,15,10],[4,0,6,.1],[30/6.5,0,30/6.5,0]]){
    const pcm=cycle(pattern,voice);
    const at=i=>pcm[(i+pcm.length)%pcm.length];
    const rms=(start,count)=>{
@@ -24,7 +24,11 @@ for(const voice of voices){
      const end=Math.round(total*audioHz), body=rms(start,end-start);
      const edge=Math.round(audioHz*.025), tail=Math.min(end-start,Math.round(audioHz*.5));
      assert(body>50,'audible '+voice);
-     for(const level of [rms(end-edge,edge),rms(end,edge),rms(end-tail,tail)]){
+     if(voice==='bells'){
+       const quiet=start+Math.ceil(Math.min(1.6*audioHz,(end-start)*.7));
+       assert.equal(rms(quiet,end-quiet),0,'bell leaves quiet before the next phase');
+       assert(rms(start,Math.min(end-start,Math.round(.2*audioHz)))>50,'bell sounds at phase onset');
+     }else for(const level of [rms(end-edge,edge),rms(end,edge),rms(end-tail,tail)]){
        assert(level>Math.max(40,.075*body),'audible across the phase change: '+voice);
      }
      // Compare the single splice to neighbouring slopes in that very sound:

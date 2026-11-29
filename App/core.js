@@ -32,8 +32,7 @@ function ambience(kind){
   return soundSamples.get(kind);
 }
 const instruments={
-  keys:{base:261.63,notes:[196,246.94,293.66],spacing:.35,attack:.018,release:.4,gain:.75},
-  bells:{base:392,notes:[392,523.25],spacing:.9,attack:.045,release:.8,gain:.8}
+  keys:{base:261.63,notes:[196,246.94,293.66],spacing:.35,attack:.018,release:.4,gain:.75}
 };
 // Smoothstep reaches both ends with zero slope. Apply it to the instrument
 // amplitude, never the background: the water continues through each breath.
@@ -194,10 +193,31 @@ function shoreWash(sample,parts){
   }
   return output.map(Math.round);
 }
+// One recorded strike marks each transition. Leave the rest of the phase
+// clear so that the ring itself cannot suggest another change of breath.
+function bellCycle(sample,parts){
+  const output=new Array(Math.round(parts.reduce((sum,p)=>sum+p.seconds,0)*audioHz)).fill(0);
+  let elapsed=0,start=0;
+  for(const phase of parts){
+    elapsed+=phase.seconds;
+    const end=Math.round(elapsed*audioHz);
+    const ratio=phase.name==='Inhale'?4/3:phase.name==='Exhale'?1:3/4;
+    const length=Math.min(Math.round((end-start)*.7),Math.round(1.6*audioHz),
+      Math.floor((sample.length-1)/ratio));
+    for(let i=0;i<length;i++){
+      const attack=smoothGain(i/Math.min(.012*audioHz,Math.max(1,length*.12)));
+      const decay=smoothGain(1-i/Math.max(1,length-1));
+      output[start+i]=Math.round(.8*pcmAt(sample,i*ratio)*attack*decay);
+    }
+    start=end;
+  }
+  return output;
+}
 function cycle(pattern,voice='bells'){
   const settings=instruments[voice];
-  if(!settings && voice!=='rainstick' && voice!=='shorewash')throw Error('Unknown guidance tone: '+voice);
+  if(!settings && voice!=='bells' && voice!=='rainstick' && voice!=='shorewash')throw Error('Unknown guidance tone: '+voice);
   const sample=ambience(guidanceRecording(voice)), parts=phases(pattern);
+  if(voice==='bells')return bellCycle(sample,parts);
   if(voice==='shorewash')return shoreWash(sample,parts);
   const duration=parts.reduce((sum,p)=>sum+p.seconds,0);
   const mix=new Float64Array(Math.round(duration*audioHz));

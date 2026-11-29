@@ -49,7 +49,7 @@ node tools/preview.js practice.wav
 
 ## Use
 
-Tap Start practice to begin directly with the selected cue. Rising pitch cues inhalation and falling pitch cues exhalation. Settings are saved automatically, with holds initially zero. Wear the H9 or H10 and tap **Connect strap**. The native app connects to the first nearby H9 or H10 advertising the Bluetooth Heart Rate Service. Packet freshness and reported electrode contact are indicators of reception quality.
+Tap Start practice to begin directly with the selected cue. Breathe in on the higher bell and out on the lower bell. A deeper bell marks a hold. Settings are saved automatically, with holds initially zero. Wear the H9 or H10 and tap **Connect strap**. The native app connects to the first nearby H9 or H10 advertising the Bluetooth Heart Rate Service. Packet freshness and reported electrode contact are indicators of reception quality.
 
 During practice with a connected strap, the live chart appears below the breathing dial and playback controls. It plots heart rate in beats per minute and HRV in milliseconds against elapsed session time. HRV uses RMSSD over a rolling 30-second window of clean, consecutive RR intervals. The two traces have separate scales. Gaps mark missing or interrupted measurements, and HRV warms up again after a break. You can practise without a strap.
 

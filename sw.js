@@ -1,5 +1,5 @@
 const prefix = 'resonance-web-' + self.registration.scope;
-const cacheName = prefix + '-v31';
+const cacheName = prefix + '-v32';
 const assets = ['./','./index.html','./App/core.js','./App/live.js','./App/sound-credits.json','./web/app.js','./web/end-cue.js','./web/credits.js','./web/theme.js','./web/chart.js','./web/style.css','./web/chart.css','./web/fonts/source-sans-3-variable.woff2','./web/icon192.png','./web/icon512.png','./web/app.webmanifest',
   ...['keys','bells','rainstick','stream','ocean','rain','forest'].map(name=>'./App/Sounds/'+name+'.pcm')];
 self.addEventListener('install', event => event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets)).then(()=>self.skipWaiting())));
