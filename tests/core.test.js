@@ -25,7 +25,12 @@ for(const voice of voices){
      const edge=Math.round(audioHz*.025), tail=Math.min(end-start,Math.round(audioHz*.5));
      assert(body>50,'audible '+voice);
      if(voice==='bells'){
-       const quiet=start+Math.ceil(Math.min(1.6*audioHz,(end-start)*.7));
+       const quiet=start+Math.ceil(Math.min(2.5*audioHz,(end-start)*.7));
+       if(seconds>=4){
+         const levelAt=t=>rms(start+Math.round(t*audioHz),Math.round(.1*audioHz));
+         assert(levelAt(1.7)>10,'bell still rings through its former cutoff');
+         assert(levelAt(2.3)<levelAt(1.7)*.2,'bell settles before silence');
+       }
        assert.equal(rms(quiet,end-quiet),0,'bell leaves quiet before the next phase');
        assert(rms(start,Math.min(end-start,Math.round(.2*audioHz)))>50,'bell sounds at phase onset');
      }else for(const level of [rms(end-edge,edge),rms(end,edge),rms(end-tail,tail)]){

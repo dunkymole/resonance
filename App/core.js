@@ -202,7 +202,7 @@ function bellCycle(sample,parts){
     elapsed+=phase.seconds;
     const end=Math.round(elapsed*audioHz);
     const ratio=phase.name==='Inhale'?4/3:phase.name==='Exhale'?1:3/4;
-    const length=Math.min(Math.round((end-start)*.7),Math.round(1.6*audioHz),
+    const length=Math.min(Math.round((end-start)*.7),Math.round(2.5*audioHz),
       Math.floor((sample.length-1)/ratio));
     for(let i=0;i<length;i++){
       const attack=smoothGain(i/Math.min(.012*audioHz,Math.max(1,length*.12)));
