@@ -25,11 +25,16 @@ for(const voice of voices){
      const edge=Math.round(audioHz*.025), tail=Math.min(end-start,Math.round(audioHz*.5));
      assert(body>50,'audible '+voice);
      if(voice==='bells'){
-       const quiet=start+Math.ceil(Math.min(2.5*audioHz,(end-start)*.7));
+       const quiet=start+Math.ceil((end-start)*.7);
        if(seconds>=4){
-         const levelAt=t=>rms(start+Math.round(t*audioHz),Math.round(.1*audioHz));
-         assert(levelAt(1.7)>10,'bell still rings through its former cutoff');
-         assert(levelAt(2.3)<levelAt(1.7)*.2,'bell settles before silence');
+         // Long breaths retain the recorded dynamics well into the sustain.
+         const ratio=start===0?4/3:start===Math.round((pattern[0]+pattern[1])*audioHz)?1:3/4;
+         const source=ambience('bells');
+         for(let i=audioHz;i<1.7*audioHz;i+=71){
+           const pos=i*ratio,j=Math.floor(pos);
+           const raw=source[j]+(pos-j)*(source[j+1]-source[j]);
+           assert.equal(at(start+i),Math.round(.8*raw),'natural bell sustain');
+         }
        }
        assert.equal(rms(quiet,end-quiet),0,'bell leaves quiet before the next phase');
        assert(rms(start,Math.min(end-start,Math.round(.2*audioHz)))>50,'bell sounds at phase onset');

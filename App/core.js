@@ -202,11 +202,14 @@ function bellCycle(sample,parts){
     elapsed+=phase.seconds;
     const end=Math.round(elapsed*audioHz);
     const ratio=phase.name==='Inhale'?4/3:phase.name==='Exhale'?1:3/4;
-    const length=Math.min(Math.round((end-start)*.7),Math.round(2.5*audioHz),
+    const length=Math.min(Math.round((end-start)*.7),
       Math.floor((sample.length-1)/ratio));
+    // Let the recording supply the decay and changing overtones. Taper only
+    // the end of the available ring, where the clip or phase cuts it short.
+    const release=Math.max(2,Math.round(length*.32));
     for(let i=0;i<length;i++){
       const attack=smoothGain(i/Math.min(.012*audioHz,Math.max(1,length*.12)));
-      const decay=smoothGain(1-i/Math.max(1,length-1));
+      const decay=smoothGain((length-1-i)/(release-1));
       output[start+i]=Math.round(.8*pcmAt(sample,i*ratio)*attack*decay);
     }
     start=end;
