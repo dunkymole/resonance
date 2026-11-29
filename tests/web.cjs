@@ -52,9 +52,17 @@ async function main(){
     await unsupported.goto('http://127.0.0.1:'+server.address().port+'/');
     for(const id of ['calibration','calibrationProgress','signal','connect','chooseStrap'])
       assert.equal(await unsupported.locator('#'+id).isVisible(),false,'unsupported browser hides '+id);
-    assert(await unsupported.getByRole('heading',{name:'Optional heart strap'}).isVisible());
+    assert(await unsupported.getByRole('heading',{name:'Find your resonance breathing pace'}).isVisible());
     assert(await unsupported.locator('#strapPlatform a').isVisible());
-    assert.match(await unsupported.locator('#strapIntro').innerText(),/pace for resonance breathing/i);
+    const paceLink=unsupported.getByRole('link',{name:'resonance pace',exact:true});
+    await paceLink.focus();
+    await paceLink.press('Enter');
+    await unsupported.waitForFunction(()=>{
+      const explainer=document.querySelector('#resonance-breathing');
+      const summary=explainer.querySelector('summary');
+      const bounds=summary.getBoundingClientRect();
+      return explainer.open && bounds.top>=0 && bounds.bottom<=innerHeight;
+    });
     await unsupported.click('#start');
     await unsupported.waitForFunction(()=>run?.mode==='Practice' && !player.paused);
     assert.equal(await unsupported.locator('#practiceChart').isVisible(),false);

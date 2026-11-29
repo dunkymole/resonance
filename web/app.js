@@ -1,5 +1,13 @@
 'use strict';
 const el = id => document.getElementById(id);
+el('resonancePaceLink').addEventListener('click', event => {
+  event.preventDefault();
+  const explainer = el('resonance-breathing');
+  explainer.open = true;
+  const heading = explainer.querySelector('summary');
+  heading.focus({preventScroll: true});
+  heading.scrollIntoView({block: 'center'});
+});
 const fields = ['inhale','holdIn','exhale','holdOut','minutes'];
 const supportsStrap=typeof navigator.bluetooth?.requestDevice==='function';
 const player = new Audio();
