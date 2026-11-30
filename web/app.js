@@ -127,6 +127,7 @@ function controls(){
   el('clockLabel').hidden=!run;
   el('review').disabled=!!run;
   el('practiceDuration').hidden=!!run || cal;
+  el('breathingTips').hidden=!!run;
   el('audition').hidden=el('audition').disabled=!!run;
   for(const id of ['tone','bed','level'])el(id).disabled=!!run&&!run.preview;
   for(const id of ['practice','calibration','start','repeat','savePace'])el(id).disabled=!!run;

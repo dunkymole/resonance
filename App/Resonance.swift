@@ -77,6 +77,10 @@ struct PracticeView: View {
                             .disabled(calibrating && !session.hasLiveIntervals)
                         Button("Preview one breath") {start(false,preview:true)}
                             .accessibilityFocused($focus,equals:.preview)
+                        DisclosureGroup("How to breathe") {
+                            Text("Sit comfortably or lie down. Try one breath with the sound on, then close your eyes if you like.")
+                            Text("As the inhale cue begins, breathe in gently through your nose. At the exhale cue, breathe out slowly through lightly pursed lips, as though you’re making a candle flame flicker. Keep each breath easy. If following the cue feels like a stretch, return to your usual breathing.")
+                        }
                         Text(guidanceDescription)
                     }
                 }
