@@ -1,0 +1,37 @@
+# iPhone overnight experiment
+
+Open Overnight experiment from the idle practice screen. Start explicitly. HRS notifications use the practice parseHR decoder. RR ticks are 1/1024 s and have only a host arrival timestamp. Polar PMD type 1 ACC triples are signed milligravity with a last-sample device timestamp in nanoseconds, 40 ms nominal spacing. See [Polar H10](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/products/PolarH10.md) and [PMD specification](https://github.com/polarofficial/polar-ble-sdk/tree/master/technical_documentation). Unsupported frames are discarded. Contact may be unknown. Wall time and zone are saved independently of continuous monotonic seconds. Bluetooth central background mode handles notifications. No audio, microphone or ECG is used by the recorder.
+
+App Support files are excluded from backup and protected until first unlock after boot so writes can continue during lock. Atomic chunks flush about every ten seconds while receiving, at backgrounding, disconnect and stop. A termination can lose the pending tail. Reopen Overnight to review the partial through the last committed event. Start a new recording explicitly. Storage errors stop acquisition. Swipe a recording to delete.
+
+## Physical acceptance still pending
+
+1. With a worn H10 and charged phone, start and confirm both streams arrive. Lock for 15 minutes. Move out of range and back, then toggle Bluetooth off and on. Check same-strap reconnect, renewed motion, contact and explicit gaps. Test H9 and denied Bluetooth separately. Terminate mid-recording, reopen and verify partial recovery, deletion and a fresh start. Exercise low storage on a test device.
+2. After the short test passes, record eight hours locked. Record privately the duration, RR and motion coverage and longest gap separately, battery start/end for phone and strap where available, contact interruptions, recovery and comfort. Check that both clocks advance across lock. Keep recordings and personal details off GitHub.
+
+For orientation, capture upright, back and left in order after five still seconds each. Only complete stable five-second windows qualify. See the late fit exception below. A slipping strap can mimic a different pose. Before enabling posture comparisons, repeat all five poses for timed one-minute blocks in varied order, with turns, slight tilts and a refit. Privately tabulate expected versus reported seconds, disagreements, unknown seconds and transition lag per pose. Repeat after reorienting and recalibrating. The timed comparison study remains outstanding.
+
+## Alignment and review
+
+Use the original local date and timezone for each entry. Review shows rolling seven-day blocks. The latest unlinked evening in the prior 12 hours links to the next overnight start. Morning links to the latest overnight end within 12 hours. Naps are excluded. Partial nights use the last saved anchor. Export check-ins and recordings separately to On My iPhone and join by nightID. Exported copies are managed separately.
+
+Five-minute bins start at recording start. Compare each HRS arrival with cumulative RR time. A centered median of up to nine packet offsets separates delivery jitter from timing jumps. Reset adjacency when realigning. Exclude bins with explicit contact loss, malformed or non-increasing notifications, disconnects, delivery gaps over three seconds, median steps over 750 ms or residuals over 1.5 seconds. Reject intervals outside 300–2000 ms or changing over 20% from the preceding accepted interval. Require a full bin, 285 seconds of accepted non-overlapping coverage and at least 95% accepted intervals. BPM uses complete accepted intervals. RMSSD uses only consecutive accepted pairs in the same bin and timing run. No replacement beats or interpolation. These are experimental quality rules. The HRS service lacks source timestamps and sequence numbers, so individual missing or repeated beats cannot always be identified.
+
+Motion uses the device time between last-sample timestamps, anchored to the first arrival. Allow a measured period within 3% of nominal and check subsequent batches against the recent median period to detect missing samples. Five-second windows require continuous coverage, at least 120 samples and the existing stability and angular checks. Gaps, movement and ambiguous angles remain unknown. A late saved fit can yield provisional estimates before confirmation. These are shaded on the timeline, marked by reusedAtSeconds in export schema 2 and excluded from comparisons. A manual calibration applies only going forward. BLE latency and oscillator drift limit alignment. CSV requires a verified device export specification and synthetic fixture first.
+
+A heart-rate-only notification adds no interval and does not itself disqualify a window. Subsequent interval timing and observed coverage still have to qualify. In a debug build expand Live stream check during recording and enable USB test status for this run. After ten seconds run `python3 tools/iphone.py --streams` with the paired phone unlocked. This reads only a short-lived status snapshot and rejects snapshots older than 15 seconds. Pauses are host receive gaps over five seconds counted on resumption. Use the report for actual coverage.
+
+## Reusing a fit
+
+Open a finished recording with three saved poses and choose **Reuse these three poses**. Confirm the same H10 will be worn the same way. The phone keeps a separate, protected copy of the calibration until **Forget saved calibration** is tapped. Deleting a recording does not remove that separate copy. The original recordings do not identify a strap. On the first reuse, the app links the first H10 whose stable upright direction is within about 14° of the saved direction. Later reuse requires that same locally hashed peripheral key. The key stays out of recording exports.
+
+Start seated upright and wait for **Saved calibration applied** after motion begins. An upright check cannot detect all changes, including rotation around the vertical axis. After refitting, confirm a known side and recalibrate if the estimate disagrees. Without a successful fit check or manual calibration, orientation remains unknown. Verify reuse, changed placement and forgetting on hardware before relying on it.
+
+## Reconciling separate exports
+
+A recording export contains the night metadata, original events, motion track and RR windows. A check-in export contains journal entries and may include free text. Keep both private. The following is a manual reconciliation protocol, with no background transfer.
+
+- Join an entry's `nightID` to the recording's `night.id` first. Keep unlinked entries separate. For a diary organized by morning, use the end date in the chosen timezone and retain the original timestamps. JSON wall times are milliseconds since the Unix epoch.
+- Keep skipped entries, omitted fields and actual zeros distinct. Remembered awakenings are a count with 20 representing 20 or more. Other check-in ratings run from 0 to 10. Do not replace a diary report with an app rating.
+- Report usable and full five-minute window counts beside medians of eligible heart rate and RMSSD. Retain the interruption flag, recording bounds and separate RR and motion coverage. Missing measurements stay blank. Recording duration can include awake time.
+- For a test case, generate synthetic entries spanning midnight, an absent recording, a skipped check-in, one explicit zero and a duplicated export. Verify the same record is counted only once.

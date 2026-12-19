@@ -12,10 +12,14 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published private(set) var hasLiveIntervals = false
     @Published var title = "Ready"
     @Published var phase = ""
-    @Published var cycleProgress = 0.0
+    private var pacerClock = PacerClock()
+    func pacerElapsed() -> Double {
+        pacerClock.elapsed(at: CACurrentMediaTime())
+    }
     @Published var stageSecondsLeft = 0
     var tone = "bells", background = "stream", backgroundLevel = 0.35
     private var isCalibration = false
+    private var recheckRate: Double?
     private(set) var isPreview = false
     private var ambienceSamples: [Int16] = [0]
     private var bedOffset = 0
@@ -52,6 +56,15 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     override init() {
         super.init()
         refresh()
+        #if DEBUG && targetEnvironment(simulator)
+        if let fixture = ProcessInfo.processInfo.environment["CALIBRATION_UI_TEST"] {
+            UserDefaults.standard.removeObject(forKey:"practicePace")
+            UserDefaults.standard.removeObject(forKey:"useSavedPace")
+            let url = URL.temporaryDirectory.appending(path: UUID().uuidString)
+            try? Data(fixture.utf8).write(to:url)
+            files = [url]
+        }
+        #endif
         strap.status = { [weak self] message in
             self?.signalTimeout?.cancel()
             self?.signal = message
@@ -117,7 +130,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         row["payloadHex"] = bytes.map {String(format:"%02x",$0)}.joined()
         packets.append(row)
     }
-    func start(calibration: Bool, pattern: [Double], minutes: Int, rates: [Double]? = nil, preview: Bool = false) {
+    func start(calibration: Bool, pattern: [Double], minutes: Int, rates: [Double]? = nil, preview: Bool = false, inhalePercent: Int = 40, recheck: Double? = nil) {
         guard !active else {return}
         guard !calibration || preview || calibrationReady() else {
             error="Connect your strap and wait for beat intervals to start calibration."
@@ -128,9 +141,9 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
             self.chimePlayer=nil
             try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)
         }
-        let arguments: [Any] = rates.map { [$0] } ?? []
-        stages = calibration ? (core.call("plan", arguments)?.toArray() as? [Row] ?? []) : [["name":"Practice","seconds":minutes*60,"pattern":pattern]]
+        stages = calibration ? PracticePace.plan(core,rates:rates,percent:inhalePercent) : [["name":"Practice","seconds":minutes*60,"pattern":pattern]]
         guard !stages.isEmpty else {error="Could not load calibration";return}
+        recheckRate = recheck
         isCalibration = calibration && !preview
         isPreview = preview
         if preview { stages = [["name":"Preview","seconds":pattern.reduce(0,+),"pattern":pattern]] }
@@ -164,9 +177,11 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 pcm=[0]
             }
             let seconds=(current["seconds"] as? NSNumber)?.doubleValue ?? 120
-            player=try AVAudioPlayer(data:wave(pcm, bed:ambienceSamples, volume:backgroundLevel, seconds:seconds, offset:bedOffset))
+            player=try AVAudioPlayer(data:wave(pcm, bed:ambienceSamples, volume:backgroundLevel, seconds:seconds, offset:bedOffset, cycleSeconds:pattern?.reduce(0,+)))
             player?.delegate=self
             guard player?.play()==true else {throw CocoaError(.fileReadUnknown)}
+            pacerClock = PacerClock()
+            pacerClock.sync(playback: player?.currentTime ?? 0, at: CACurrentMediaTime())
             let trials=stages.filter { $0["rate"] != nil }.count
             let trialIndex=stages.prefix(index+1).filter { $0["rate"] != nil }.count
             title=rateKey.map {"Trial \(trialIndex) of \(trials) · \($0) breaths/min"} ?? name
@@ -184,13 +199,14 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private func tick() {
         if practiceTrace.receiving, ProcessInfo.processInfo.systemUptime-lastPacket>3 {breakPracticeTrace()}
         guard !paused, let player else {return}
-        let position = (current["pattern"] as? [Double]).flatMap {core.call("breathPosition",[$0,player.currentTime])?.toDictionary()}
+        let playback = player.currentTime
+        pacerClock.sync(playback: playback, at: CACurrentMediaTime())
+        let position = (current["pattern"] as? [Double]).flatMap {core.call("breathPosition",[$0,playback])?.toDictionary()}
         let next = position?["name"] as? String ?? "Breathe normally"
-        cycleProgress=position?["cycleProgress"] as? Double ?? 0
-        let remaining = max(0, Int(ceil(player.duration - player.currentTime)))
+        let remaining = max(0, Int(ceil(player.duration - playback)))
         if remaining != stageSecondsLeft { stageSecondsLeft = remaining }
         if haptics, phase != next, UIApplication.shared.applicationState == .active { UIImpactFeedbackGenerator(style:.soft).impactOccurred() }
-        phase=next
+        if phase != next { phase = next }
     }
     func pauseResume() {
         guard active, let player else {return}
@@ -198,8 +214,15 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         if paused {
             do {try AVAudioSession.sharedInstance().setActive(true)} catch {self.error=error.localizedDescription;return}
             guard player.play() else {error="Could not resume audio";return}
-            paused=false
-        } else {player.pause(); speech.stopSpeaking(at:.immediate); paused=true; interrupted=true}
+            pacerClock.sync(playback: player.currentTime, at: CACurrentMediaTime())
+            paused = false
+        } else {
+            player.pause()
+            pacerClock.pause(playback: player.currentTime)
+            speech.stopSpeaking(at: .immediate)
+            paused = true
+            interrupted = true
+        }
         updateNowPlaying()
     }
     private func breakPracticeTrace() {
@@ -273,7 +296,8 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier:"en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
-        let record: Row=["schema":1,"id":id.uuidString,"started":ISO8601DateFormatter().string(from:started),"localDay":formatter.string(from:started),"source":"Bluetooth Heart Rate Service notifications when available","rrUnit":"1/1024 s","respiration":"commanded only","stages":logs,"ratings":ratings]
+        var record: Row=["schema":1,"id":id.uuidString,"started":ISO8601DateFormatter().string(from:started),"localDay":formatter.string(from:started),"source":"Bluetooth Heart Rate Service notifications when available","rrUnit":"1/1024 s","respiration":"commanded only","stages":logs,"ratings":ratings]
+        if let recheckRate { record["recheckRate"] = recheckRate }
         do {
             let data=try JSONSerialization.data(withJSONObject:record,options:[.prettyPrinted,.sortedKeys])
             let url=folder.appendingPathComponent("session-\(Int(started.timeIntervalSince1970))-\(id).json")
@@ -282,3 +306,26 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 }
 
+
+// Advance between audio callbacks on a monotonic clock. Ignore small playback
+// timestamp fluctuations and re-anchor after a stall or interruption.
+struct PacerClock {
+    private var position = 0.0
+    private var anchor: Double?
+
+    func elapsed(at now: Double) -> Double {
+        guard let anchor else { return position }
+        return position + max(0, now - anchor)
+    }
+
+    mutating func sync(playback: Double, at now: Double) {
+        guard anchor == nil || abs(playback - elapsed(at: now)) > 0.08 else { return }
+        position = playback
+        anchor = now
+    }
+
+    mutating func pause(playback: Double) {
+        position = playback
+        anchor = nil
+    }
+}

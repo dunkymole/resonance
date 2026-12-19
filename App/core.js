@@ -337,10 +337,16 @@ function analyze(packets, seconds, rate) {
   }
   return {...quality,eligible:variance>1e-8 && total>0,amplitude:fit(rate/60).amplitude,concentration:total?target/total:0};
 }
-function retest(history) {
+// The iPhone review allows omitted ratings and the picker's explicit "Unrated" (0).
+function usableTrial(session,trial,allowUnrated) {
+  const score=session.ratings[String(trial.rate)];
+  return trial.analysis && trial.analysis.eligible &&
+    (score>=3 || (allowUnrated && (score==null || score===0)));
+}
+function retest(history,allowUnrated=false) {
   const latest=history.find(s=>s.stages.some(t=>t.rate));
   if(!latest) return [];
-  const eligible=latest.stages.filter(s=>s.analysis && s.analysis.eligible && latest.ratings[String(s.rate)]>=3);
+  const eligible=latest.stages.filter(s=>usableTrial(latest,s,allowUnrated));
   if(eligible.length<2) return [];
   // Repeat the leaders on both measures, up to three candidates when they disagree.
   const amplitude=[...eligible].sort((a,b)=>b.analysis.amplitude-a.analysis.amplitude);
@@ -348,7 +354,8 @@ function retest(history) {
   const rates=new Set([amplitude[0].rate,spectral[0].rate,amplitude[1].rate]);
   return latest.stages.filter(s=>rates.has(s.rate)).map(s=>s.rate).reverse();
 }
-function compare(history) {
+function compare(history,allowUnrated=false) {
+  const ranked=[];
   const days=new Map(), lines=[];
   for(const session of history) {
     const trials=session.stages.filter(s=>s.rate);
@@ -359,9 +366,10 @@ function compare(history) {
       const a=s.analysis || {}, comfort=session.ratings[String(s.rate)] || 0;
       const detail=a.eligible ? a.amplitude.toFixed(1)+' bpm swing, '+Math.round(a.concentration*100)+'% near target' : 'insufficient signal or incomplete trial';
       lines.push(date+' · '+s.rate+'/min · '+detail+' · '+Math.round((a.coverage||0)*100)+'% coverage · comfort '+(comfort?comfort+'/5':'unrated'));
-      if(a.eligible && comfort>=3) candidates.push(s);
+      if(usableTrial(session,s,allowUnrated)) candidates.push(s);
     }
     candidates.sort((x,y)=>y.analysis.amplitude-x.analysis.amplitude);
+    ranked.push(candidates);
     const best=candidates[0];
     if(!days.has(date)) days.set(date,[]);
     const clear=candidates.length>=2 && candidates.slice(1).every(s=>
@@ -373,6 +381,19 @@ function compare(history) {
   const votes=latest.reduce((all,d)=>all.concat(days.get(d)),[]);
   const rate=latest.length===2 && votes[0] && votes.every(v=>v===votes[0])?votes[0]:null;
   const half=rate?(30/rate).toFixed(1):null;
+  if(allowUnrated) {
+    // Native review supplies at most one session per day, newest first.
+    const choices=ranked.length ? ranked[0].map(s=>s.rate).filter(r=>
+      ranked.every(day=>day.some(s=>s.rate===r))) : [];
+    const leader=choices.find(r=>ranked.length===2 && ranked.every(day=>
+      day.length>=2 && day[0].rate===r && day[0].analysis.amplitude>day[1].analysis.amplitude));
+    const summary=rate ? 'Suggested pace · '+rate+'/min. Try '+half+' seconds in and '+half+' seconds out.' :
+      !choices.length ? 'No pace qualified across the saved trials. Check signal quality and any low ratings in Trial details.' :
+      ranked.length<2 ? 'Repeat on another day to check consistency.' :
+      (leader ? leader+'/min had the largest heart-rate swing both days. ' : '')+
+      'There was no clear winner across both measures on both days.';
+    return {rate,choices,leader:leader || null,retest:retest(history,true),text:[summary,...lines].join('\n')};
+  }
   const summary=rate?'Try '+half+' seconds in, '+half+' seconds out. Tentative training pace among the comfortable rates compared.':
     'No clear training pace yet. Compare at least two comfortable rates on two different days.';
   return {rate,retest:retest(history),text:[summary,...lines].join('\n')};

@@ -28,6 +28,20 @@ final class Core {
 final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     private var central: CBCentralManager!
     private var device: CBPeripheral?
+    var motion: MotionChannel?
+    var modelDetected: (Bool, UUID) -> Void = { _, _ in }
+    private var selected: UUID?
+    private var h10 = false
+
+    func close() {
+        scanning = false
+        selected = nil
+        motion?.reset(device)
+        central?.stopScan()
+        if let device { central.cancelPeripheralConnection(device) }
+        device = nil
+    }
+
     private var scanning = false
     private let service = CBUUID(string: "180D")
     private let measurement = CBUUID(string: "2A37")
@@ -41,7 +55,12 @@ final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         else { centralManagerDidUpdateState(central) }
     }
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
-        guard central.state == .poweredOn else { signalLost(); status("Bluetooth unavailable"); return }
+        guard central.state == .poweredOn else {
+            if motion != nil { device = nil; motion?.reset() }
+            signalLost()
+            status("Bluetooth unavailable")
+            return
+        }
         if scanning && device == nil {
             status("Looking for a worn Polar H9 or H10…")
             central.scanForPeripherals(withServices: [service])
@@ -50,44 +69,82 @@ final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         let name = advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? peripheral.name ?? ""
-        guard device == nil, (name.hasPrefix("Polar H10") || name.hasPrefix("Polar H9")) else { return }
+        guard scanning, device == nil, selected == nil || selected == peripheral.identifier, (name.hasPrefix("Polar H10") || name.hasPrefix("Polar H9")) else { return }
+        if motion != nil {
+            selected = peripheral.identifier
+            h10 = name.hasPrefix("Polar H10")
+            modelDetected(h10, peripheral.identifier)
+            motion?.status(h10 ? "Checking motion support" : "H9 · RR only")
+        }
         central.stopScan()
         device = peripheral
         peripheral.delegate = self
-        status("Connecting to \(name)…")
+        status(motion != nil ? "Connecting to strap…" : "Connecting to \(name)…")
         central.connect(peripheral)
     }
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
-        peripheral.discoverServices([service])
+        guard peripheral === device else { return }
+        peripheral.discoverServices(motion != nil && h10 ? [service, MotionChannel.service] : [service])
     }
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        guard peripheral === device else { return }
         device = nil
+        if motion != nil && scanning { centralManagerDidUpdateState(central); return }
         status("Connection failed. Tap Connect to retry.")
     }
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        guard peripheral === device else { return }
+        motion?.reset()
         device = nil
         signalLost()
         status("Strap disconnected")
-        if scanning { central.scanForPeripherals(withServices: [service]) }
+        if scanning && central.state == .poweredOn {
+            if motion != nil {
+                device = peripheral
+                status("Reconnecting to strap…")
+                central.connect(peripheral)
+            } else {
+                central.scanForPeripherals(withServices: [service])
+            }
+        }
     }
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        guard peripheral === device else { return }
+        if motion != nil && h10 {
+            if let pmd = peripheral.services?.first(where: { $0.uuid == MotionChannel.service }) {
+                peripheral.discoverCharacteristics([MotionChannel.control, MotionChannel.data], for: pmd)
+            } else { motion?.status("Motion unavailable · RR only") }
+        }
         guard let hr = peripheral.services?.first(where: { $0.uuid == service }) else {status("Heart rate service unavailable"); return}
         peripheral.discoverCharacteristics([measurement], for: hr)
     }
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
+        guard peripheral === device else { return }
+        if service.uuid == MotionChannel.service { motion?.discover(peripheral, service: service); return }
         guard let c = service.characteristics?.first(where: { $0.uuid == measurement }) else {status("Missing heart rate measurement"); return}
         peripheral.setNotifyValue(true, for: c)
     }
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
+        guard peripheral === device else { return }
+        if characteristic.uuid != measurement { motion?.subscribed(peripheral, characteristic); return }
         if !characteristic.isNotifying {signalLost()}
         status(characteristic.isNotifying ? "Strap connected · waiting for beats" : "Could not subscribe to the strap")
     }
+    func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+        if peripheral === device && error != nil { motion?.status("Motion request failed") }
+    }
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        guard peripheral === device else { return }
+        if characteristic.uuid != measurement {
+            if error == nil { motion?.update(characteristic) }
+            else { motion?.status("Motion interrupted") }
+            return
+        }
         if error == nil, characteristic.uuid == measurement, let data = characteristic.value { receive(data) }
     }
 }
 
-func wave(_ cue: [Int16], bed: [Int16], volume: Double, seconds: Double, offset: Int) -> Data {
+func wave(_ cue: [Int16], bed: [Int16], volume: Double, seconds: Double, offset: Int, cycleSeconds: Double? = nil) -> Data {
     let count = Int((seconds * 12000).rounded())
     var data = Data("RIFF".utf8)
     func number(_ n: Int, _ size: Int) {
@@ -104,8 +161,16 @@ func wave(_ cue: [Int16], bed: [Int16], volume: Double, seconds: Double, offset:
         let t=min(1,max(0,x))
         return t*t*(3-2*t)
     }
+    // Round absolute cycle boundaries once, avoiding cumulative sample drift.
+    let period = (cycleSeconds ?? Double(cue.count)/12000) * 12000
+    var start = 0, cycleIndex = 1, end = Int(period.rounded())
     for i in 0..<count {
-        var guidance = Int(cue[i % cue.count])
+        if i == end {
+            start = end
+            cycleIndex += 1
+            end = Int((Double(cycleIndex) * period).rounded())
+        }
+        var guidance = Int(cue[min(i - start, cue.count - 1)])
         if i < attack || i >= count - release {
             let gain=smooth(Double(i)/Double(attack))*smooth(Double(count-1-i)/Double(release))
             guidance = Int(Double(guidance)*gain)

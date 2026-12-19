@@ -4,3 +4,16 @@ xcuserdata/
 .DS_Store
 *.wav
 session-*.json
+node_modules/
+build/
+*.ipa
+*.xcresult/
+*.mobileprovision
+*.p12
+*.jks
+*.keystore
+*.chunk
+Recording*.json
+Check-ins*.json
+phone.json
+__pycache__/

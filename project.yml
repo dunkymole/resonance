@@ -34,11 +34,22 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.dunkymole.Resonance.Tests
         GENERATE_INFOPLIST_FILE: YES
+  OvernightUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [OvernightUITests]
+    dependencies:
+      - target: Resonance
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.dunkymole.Resonance.OvernightUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Resonance
 schemes:
   Resonance:
     build:
       targets:
         Resonance: all
     test:
-      targets: [NativeTests]
+      targets: [NativeTests, OvernightUITests]
 

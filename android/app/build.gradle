@@ -1,0 +1,59 @@
+import javax.inject.Inject
+
+plugins {
+    id 'com.android.application' version '9.2.0'
+}
+
+android {
+    namespace = 'org.dunkymole.resonance'
+    compileSdk = 37
+    buildToolsVersion = '37.0.0'
+
+    defaultConfig {
+        applicationId = 'org.dunkymole.resonance'
+        minSdk = 31
+        targetSdk = 37
+        versionCode = 1
+        versionName = '1.0'
+        testInstrumentationRunner = "org.dunkymole.resonance.CoreVerification"
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+abstract class SharedAssets extends DefaultTask {
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getInputsToCopy()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDirectory()
+
+    @Inject
+    abstract FileSystemOperations getFileSystem()
+
+    @TaskAction
+    void copyAssets() {
+        fileSystem.sync {
+            from(inputsToCopy)
+            into(outputDirectory)
+        }
+    }
+}
+
+def sharedAssets = tasks.register('sharedAssets', SharedAssets) {
+    inputsToCopy.from(fileTree('../../App') {
+        include 'core.js', 'live.js', 'sound-credits.json', 'Sounds/**'
+    })
+    outputDirectory.set(layout.buildDirectory.dir('generated/sharedAssets'))
+}
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    variant.sources.assets.addGeneratedSourceDirectory(sharedAssets, { it.outputDirectory })
+}
+
+dependencies {
+    implementation 'com.hyprmx.android:jsengine:1.0.2'
+}
