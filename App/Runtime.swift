@@ -144,8 +144,38 @@ final class Strap: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     }
 }
 
-func wave(_ cue: [Int16], bed: [Int16], volume: Double, seconds: Double, offset: Int, cycleSeconds: Double? = nil) -> Data {
-    let count = Int((seconds * 12000).rounded())
+// The same absolute sample boundaries drive the renderer and the practice clock.
+// Matching at sample precision avoids a spurious extra breath for fractional rates.
+struct PracticeTiming {
+    static let hz = 12000.0
+    let cycle: Double
+    let frames: Int
+    let finalStart: Double
+    let lastPhase: Double
+    var seconds: Double { Double(frames) / Self.hz }
+
+    init(pattern: [Double], minutes: Int) {
+        let period = pattern.reduce(0,+)
+        let target = minutes * 60 * Int(Self.hz)
+        let periodFrames = period * Self.hz
+        let whole = Int(Double(target) / periodFrames)
+        let cycles = Int((Double(whole) * periodFrames).rounded()) >= target ? whole : whole + 1
+        cycle = period
+        frames = Int((Double(cycles) * periodFrames).rounded())
+        finalStart = (Double(cycles - 1) * periodFrames).rounded() / Self.hz
+        lastPhase = pattern.last(where: { $0 > 0 }) ?? period
+    }
+
+    func progress(at elapsed: Double) -> Double {
+        if elapsed >= finalStart {
+            return min(1, (elapsed - finalStart) / (seconds - finalStart))
+        }
+        return elapsed.truncatingRemainder(dividingBy:cycle) / cycle
+    }
+}
+
+func wave(_ cue: [Int16], bed: [Int16], volume: Double, seconds: Double, offset: Int, cycleSeconds: Double? = nil, practice: PracticeTiming? = nil) -> Data {
+    let count = practice?.frames ?? Int((seconds * 12000).rounded())
     var data = Data("RIFF".utf8)
     func number(_ n: Int, _ size: Int) {
         for i in 0..<size { data.append(UInt8(truncatingIfNeeded: n >> (8*i))) }
@@ -155,14 +185,17 @@ func wave(_ cue: [Int16], bed: [Int16], volume: Double, seconds: Double, offset:
     number(16,4); number(1,2); number(1,2); number(12000,4); number(24000,4); number(2,2); number(16,2)
     data.append(Data("data".utf8)); number(count*2,4)
     var samples = [Int16](repeating:0,count:count)
-    // 25 ms in and 180 ms out at the stage edges only, matching playbackGain.
-    let attack = 300, release = 2160
+    // Preserve cue attacks even for a short final hold. The bed can fade earlier
+    // without muting the cue. Other stages retain their original envelope.
+    let attack = 300
+    let release = practice.map { Int(min(1.0, $0.lastPhase * 0.30) * PracticeTiming.hz) } ?? 2160
+    let bedRelease = practice == nil ? 0 : Int(3 * PracticeTiming.hz)
     func smooth(_ x: Double) -> Double {
         let t=min(1,max(0,x))
         return t*t*(3-2*t)
     }
     // Round absolute cycle boundaries once, avoiding cumulative sample drift.
-    let period = (cycleSeconds ?? Double(cue.count)/12000) * 12000
+    let period = (practice?.cycle ?? cycleSeconds ?? Double(cue.count)/12000) * 12000
     var start = 0, cycleIndex = 1, end = Int(period.rounded())
     for i in 0..<count {
         if i == end {
@@ -175,7 +208,8 @@ func wave(_ cue: [Int16], bed: [Int16], volume: Double, seconds: Double, offset:
             let gain=smooth(Double(i)/Double(attack))*smooth(Double(count-1-i)/Double(release))
             guidance = Int(Double(guidance)*gain)
         }
-        samples[i] = Int16(clamping:guidance + Int(volume * Double(bed[(i+offset) % bed.count]))).littleEndian
+        let bedGain = i < count - bedRelease ? 1 : smooth(Double(count-1-i)/Double(bedRelease-1))
+        samples[i] = Int16(clamping:guidance + Int(volume * bedGain * Double(bed[(i+offset) % bed.count]))).littleEndian
     }
     samples.withUnsafeBytes { data.append(contentsOf:$0) }
     return data

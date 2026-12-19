@@ -79,6 +79,29 @@ final class OvernightUITests: XCTestCase {
         #endif
     }
 
+    @MainActor func testTimedPracticeFinishesLastHold() {
+        #if DEBUG && targetEnvironment(simulator)
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-useSavedPace","NO","-minutes","1","-inhale","5",
+                               "-holdIn","1","-exhale","6","-holdOut","2","-completionChime","NO"]
+        app.launch()
+        app.buttons["Start practice"].tap()
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout:8))
+        let final = app.staticTexts["Final breath"]
+        XCTAssertTrue(final.waitForExistence(timeout:65))
+        app.buttons["Pause"].tap()
+        let frozen = final.value as? String
+        XCTAssertNotNil(frozen)
+        Thread.sleep(forTimeInterval:1.2)
+        XCTAssertEqual(final.value as? String,frozen)
+        app.buttons["Resume"].tap()
+        XCTAssertTrue(app.staticTexts["Hold out"].waitForExistence(timeout:17))
+        XCTAssertTrue(app.staticTexts["Practice complete"].waitForExistence(timeout:6))
+        XCTAssertFalse(app.buttons["Stop"].exists)
+        #endif
+    }
+
     @MainActor func testGuidedPracticeWithoutStrap() {
         #if DEBUG && targetEnvironment(simulator)
         continueAfterFailure = false

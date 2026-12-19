@@ -22,6 +22,12 @@ The strap panel shows the current heart rate in beats per minute. If the signal 
 
 Practice and sound previews work without a strap. On a supported device, the strap adds live heart rate and HRV during practice. Calibration becomes available once the strap supplies beat intervals. A saved practice pace can still be used with the strap disconnected. Calibration starts with one minute settling and two minutes breathing normally. Five two-minute trials descend from 6.5 to 4.5 breaths/min in steps of 0.5. Four two-minute rests separate them. The web and Android trials use equal durations. On iPhone, the selected split applies across all rates. Trials have no holds. Stop or skip a rate whenever needed. Rate comfort from 1 to 5 during the next rest or after finishing. The pacer never uses incoming beats to change its rate.
 
+## Finishing practice on iPhone
+
+The selected minutes are a target. The countdown includes enough time to finish the current breath, including any holds. For example, a five-minute practice at 4.5 breaths per minute completes 23 breaths in about 5 minutes 7 seconds. An exact boundary adds no breath. The dial marks the final breath and the background fades over the last three seconds. The optional completion bell follows the finish.
+
+Pause freezes the audio and countdown. Stop ends playback immediately. Previews and timed calibration stages keep their own durations. The practice player renders the complete track before playback, so the ending does not require a foreground timer. Practice does not create a saved session record.
+
 ## Using a result on iPhone
 
 The initial calibration split is 40% inhale and 60% exhale. The split describes the audio cue. The strap does not measure whether breathing followed it. The app keeps the tested timing with each trial and recovers older splits from the recorded phases when possible. Missing timing is marked unknown. Unrated trials count on iPhone. A comfort score of 1 or 2 excludes that rate. Web and Android require ratings of at least 3 for comparison.

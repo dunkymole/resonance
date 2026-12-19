@@ -13,6 +13,8 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var title = "Ready"
     @Published var phase = ""
     private var pacerClock = PacerClock()
+    private(set) var practiceTiming: PracticeTiming?
+    @Published private(set) var finalBreath = false
     func pacerElapsed() -> Double {
         pacerClock.elapsed(at: CACurrentMediaTime())
     }
@@ -44,7 +46,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
     var current: Row { stages.indices.contains(index) ? stages[index] : [:] }
     var rateKey: String? { (current["rate"] as? NSNumber)?.stringValue }
     var previousRates: [String] { logs.compactMap { ($0["rate"] as? NSNumber)?.stringValue } }
-    var timeLabel: String { isPreview ? "Preview remaining" : isCalibration ? "Stage remaining" : "Session remaining" }
+    var timeLabel: String { isPreview ? "Preview remaining" : isCalibration ? "Stage remaining" : finalBreath ? "Final breath" : "Session remaining" }
     func calibrationReady(at uptime: Double = ProcessInfo.processInfo.systemUptime) -> Bool {
         hasLiveIntervals && uptime-lastInterval < 5
     }
@@ -141,7 +143,20 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
             self.chimePlayer=nil
             try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)
         }
-        stages = calibration ? PracticePace.plan(core,rates:rates,percent:inhalePercent) : [["name":"Practice","seconds":minutes*60,"pattern":pattern]]
+        if !calibration && !preview {
+            guard (1...60).contains(minutes), pattern.count == 4,
+                  pattern.allSatisfy({ (0...60).contains($0) }),
+                  pattern[0] > 0, pattern[2] > 0, pattern.reduce(0,+) >= 1 else {
+                error = "Check the breathing pattern and session duration."
+                return
+            }
+            practiceTiming = PracticeTiming(pattern:pattern,minutes:minutes)
+        } else {
+            practiceTiming = nil
+        }
+        finalBreath = false
+        stages = calibration ? PracticePace.plan(core,rates:rates,percent:inhalePercent) :
+            [["name":"Practice","seconds":practiceTiming?.seconds ?? Double(minutes*60),"pattern":pattern]]
         guard !stages.isEmpty else {error="Could not load calibration";return}
         recheckRate = recheck
         isCalibration = calibration && !preview
@@ -156,7 +171,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
             _ = core.call("installSound",[recording,cue])
         }
         ambienceSamples=bed; bedOffset=0
-        practiceTrace.reset(duration:!calibration && !preview ? Double(minutes*60) : 0)
+        practiceTrace.reset(duration:practiceTiming?.seconds ?? 0)
         started=Date(); id=UUID(); index=0; logs=[]; ratings=[:]; results=""; error=""
         active=true; paused=false
         playStage()
@@ -177,7 +192,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 pcm=[0]
             }
             let seconds=(current["seconds"] as? NSNumber)?.doubleValue ?? 120
-            player=try AVAudioPlayer(data:wave(pcm, bed:ambienceSamples, volume:backgroundLevel, seconds:seconds, offset:bedOffset, cycleSeconds:pattern?.reduce(0,+)))
+            player=try AVAudioPlayer(data:wave(pcm, bed:ambienceSamples, volume:backgroundLevel, seconds:seconds, offset:bedOffset, cycleSeconds:pattern?.reduce(0,+), practice:practiceTiming))
             player?.delegate=self
             guard player?.play()==true else {throw CocoaError(.fileReadUnknown)}
             pacerClock = PacerClock()
@@ -200,6 +215,12 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
         if practiceTrace.receiving, ProcessInfo.processInfo.systemUptime-lastPacket>3 {breakPracticeTrace()}
         guard !paused, let player else {return}
         let playback = player.currentTime
+        if let timing = practiceTiming {
+            // AVAudioPlayer can reset its position before delivering completion.
+            // Never issue another inhale or haptic while waiting for its delegate.
+            guard player.isPlaying, playback < timing.seconds else { return }
+            if !finalBreath && playback >= timing.finalStart { finalBreath = true }
+        }
         pacerClock.sync(playback: playback, at: CACurrentMediaTime())
         let position = (current["pattern"] as? [Double]).flatMap {core.call("breathPosition",[$0,playback])?.toDictionary()}
         let next = position?["name"] as? String ?? "Breathe normally"
@@ -286,6 +307,7 @@ final class Session: NSObject, ObservableObject, AVAudioPlayerDelegate {
             chimePlayer=nil
             try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)
         }
+        if practiceTiming != nil && outcome == "completed" { stageSecondsLeft = 0 }
         active=false; paused=false; phase=""
         let name = isPreview ? "Preview" : isCalibration ? "Calibration" : "Practice"
         title=name+(outcome=="completed" ? " complete" : " stopped")

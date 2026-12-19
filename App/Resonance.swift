@@ -551,7 +551,8 @@ struct PracticeView: View {
         let duration = pattern.reduce(0, +)
         TimelineView(.animation(paused: session.paused || reduceMotion || duration <= 0)) { _ in
             let elapsed = session.pacerElapsed()
-            let progress = duration > 0 ? elapsed.truncatingRemainder(dividingBy: duration) / duration : 0
+            let progress = session.practiceTiming?.progress(at:elapsed)
+                ?? (duration > 0 ? elapsed.truncatingRemainder(dividingBy: duration) / duration : 0)
             BreathDial(pattern: pattern, progress: progress, phase: session.paused ? "Paused" : session.phase,
                        secondsLeft: session.stageSecondsLeft, timeLabel: session.timeLabel,
                        showMotion: !reduceMotion, theme: theme)

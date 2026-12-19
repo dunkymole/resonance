@@ -29,6 +29,8 @@ final class SessionTests: XCTestCase {
         session.start(calibration:false,pattern:[4,0,6,0],minutes:1,preview:true)
         XCTAssertTrue(session.active,session.error)
         XCTAssertEqual(session.timeLabel,"Preview remaining")
+        XCTAssertNil(session.practiceTiming)
+        XCTAssertEqual(session.current["seconds"] as? Double,10)
         session.advance("completed")
         XCTAssertEqual(session.title,"Preview complete")
     }
@@ -50,6 +52,8 @@ final class SessionTests: XCTestCase {
         session.start(calibration:false,pattern:[2.1,0,3.2,0],minutes:1)
         XCTAssertTrue(session.active, session.error)
         XCTAssertFalse(session.speech.isSpeaking)
+        XCTAssertEqual(session.practiceTrace.duration,63.6,accuracy:0.0001)
+        XCTAssertEqual(session.current["seconds"] as? Double,63.6)
         session.strap.receive(Data([0x10,60,0,4,128,3]))
         session.pauseResume()
         XCTAssertTrue(session.paused)
@@ -72,6 +76,7 @@ final class SessionTests: XCTestCase {
         session.start(calibration:true,pattern:[4,0,6,0],minutes:1)
         XCTAssertTrue(session.active,session.error)
         XCTAssertEqual(session.timeLabel,"Stage remaining")
+        XCTAssertNil(session.practiceTiming)
         session.strap.signalLost()
         XCTAssertFalse(session.hasLiveIntervals)
         XCTAssertTrue(session.active)
@@ -248,5 +253,52 @@ extension SessionTests {
         XCTAssertEqual(legacy.limits,40...60)
         XCTAssertEqual(legacy.bounded(70),60)
         XCTAssertTrue(legacy.offersRecheck(50))
+    }
+}
+
+extension SessionTests {
+    func testWholeBreathFinishBoundaries() {
+        for (pattern,minutes,expected) in [
+            ([4.0,0,6,0],5,300.0), ([5,1,6,2],1,70), ([4,0,7,0],1,66),
+            ([2.1,0,3.2,0],1,63.6), ([1.1,0.2,3.6,0.1],1,60)
+        ] {
+            let timing = PracticeTiming(pattern:pattern,minutes:minutes)
+            XCTAssertEqual(timing.seconds,expected,accuracy:0.000001)
+            XCTAssertLessThan(timing.finalStart,Double(minutes*60))
+            XCTAssertEqual(timing.progress(at:timing.finalStart),0)
+            XCTAssertEqual(timing.progress(at:timing.seconds),1)
+            XCTAssertEqual(timing.progress(at:timing.seconds+2),1)
+        }
+        for rate in [4.5,5,5.5,6,6.5] {
+            for percent in 30...70 {
+                let pattern = PracticePace(rate:rate,tested:percent).pattern(percent)
+                for minutes in [1,2,5,60] {
+                    let timing = PracticeTiming(pattern:pattern,minutes:minutes)
+                    let expected = ceil(rate * Double(minutes)) * 60 / rate
+                    XCTAssertEqual(timing.seconds,expected,accuracy:0.5/12000 + 1e-9)
+                }
+            }
+        }
+    }
+
+    func testPracticeAudioFinishesWithoutNextAttack() {
+        let timing = PracticeTiming(pattern:[5,1,6,2],minutes:1)
+        var cue = [Int16](repeating:0,count:14*12000)
+        cue[0] = 3000
+        cue[12*12000] = 2000
+        func render(_ volume: Double) -> [Int16] {
+            let data = wave(cue,bed:[1000],volume:volume,seconds:timing.seconds,offset:0,practice:timing)
+            XCTAssertEqual(data.count,44+timing.frames*2)
+            return data.dropFirst(44).withUnsafeBytes { Array($0.bindMemory(to:Int16.self)) }
+        }
+        let quiet = render(0)
+        XCTAssertEqual(quiet.filter { $0 == 3000 }.count,4) // first attack fades in
+        XCTAssertEqual(quiet[68*12000],2000)
+        XCTAssertTrue(quiet.suffix(23999).allSatisfy { $0 == 0 })
+        let layered = render(0.5)
+        XCTAssertEqual(layered[67*12000],500)
+        XCTAssertEqual(layered[68*12000+6000],250,accuracy:1)
+        XCTAssertEqual(layered.last,0)
+        XCTAssertGreaterThan(layered[68*12000],2000)
     }
 }

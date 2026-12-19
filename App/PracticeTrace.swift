@@ -60,7 +60,7 @@ struct PracticeTraceView: View {
     let remaining: Int
     @State private var expanded = true
 
-    private var elapsed: Int { max(0, Int(trace.duration) - remaining) }
+    private var elapsed: Int { max(0, Int(ceil(trace.duration)) - remaining) }
     private func clock(_ seconds: Int) -> String {
         String(format:"%d:%02d",seconds/60,seconds%60)
     }
