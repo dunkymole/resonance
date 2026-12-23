@@ -220,6 +220,9 @@ final class NightRecorder: ObservableObject {
     let files: NightFiles
     private let strap = Strap()
     private let core = Core()
+    private let microphone = NightMicrophone()
+    @Published private(set) var audioStatus = ""
+    @Published private(set) var microphoneEnabled = false
     @Published var nights = [Night]()
     @Published var active: Night?
     @Published var error = ""
@@ -374,6 +377,11 @@ final class NightRecorder: ObservableObject {
                 savedOrientation = saved
             } catch { self.error = "Couldn’t load saved calibration. Calibrate again." }
         }
+        microphone.status = { [weak self] message, enabled in
+            self?.audioStatus = message
+            self?.microphoneEnabled = enabled
+        }
+        microphone.event = { [weak self] in self?.record($0, flush: true) }
         strap.motion = MotionChannel()
         strap.status = { [weak self] in self?.rr = $0 }
         strap.signalLost = { [weak self] in
@@ -423,6 +431,12 @@ final class NightRecorder: ObservableObject {
             }
             record(NightEvent(time: time, kind: row == nil ? "invalidRR" : "rr", ticks: ticks, contact: contact))
         }
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["OVERNIGHT_UI_TEST"] != nil &&
+            ProcessInfo.processInfo.environment["OVERNIGHT_AUDIO_UI_TEST"] == "1" {
+            try? NightAudioFiles.seedUITest(files)
+        }
+        #endif
         reload()
     }
 
@@ -431,7 +445,7 @@ final class NightRecorder: ObservableObject {
         catch { self.error = "Couldn’t read all recordings." }
     }
 
-    func start(nap: Bool) {
+    func start(nap: Bool, audio: Bool = false) {
         guard active == nil else { return }
         error = ""
         let night = Night(nap: nap)
@@ -458,6 +472,9 @@ final class NightRecorder: ObservableObject {
         rr = "Waiting for strap"
         motion = "Waiting for H10"
         strap.connect()
+        microphoneEnabled = audio
+        audioStatus = audio ? "Preparing microphone…" : "Microphone off"
+        if audio { microphone.begin(files: files, night: night) }
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             guard let self else { return }
             let now = Stamp()
@@ -487,7 +504,13 @@ final class NightRecorder: ObservableObject {
         }
     }
 
+    func stopMicrophone() {
+        microphone.stopOnly()
+        microphoneEnabled = false
+    }
+
     func stop() {
+        microphone.stop()
         let end = Stamp()
         record(NightEvent(time: end, kind: "stop"), flush: true)
         guard var night = active else { return }
@@ -503,6 +526,8 @@ final class NightRecorder: ObservableObject {
         usb = false
         #endif
         active = nil
+        microphone.stop()
+        microphoneEnabled = false
         timer?.invalidate()
         strap.close()
         pending.removeAll()

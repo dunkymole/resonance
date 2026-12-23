@@ -5,6 +5,7 @@ struct NightView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     @State private var nap = false
+    @State private var captureAudio = false
 
     @State private var entries = [Entry]()
     @State private var editing: Entry?
@@ -59,7 +60,7 @@ struct NightView: View {
             List {
                 if !recorder.error.isEmpty { Text(recorder.error).foregroundStyle(.red) }
                 if let active = recorder.active {
-                    Section("Recording silently") {
+                    Section("Recording") {
                         Text(active.start.wall, style: .timer)
                         TimelineView(.periodic(from: .now, by: 1)) { _ in
                             let time = Stamp().seconds
@@ -79,6 +80,12 @@ struct NightView: View {
                         }.accessibilityIdentifier("bedtimeStatus")
                         Text(recorder.rr)
                         Text(recorder.motion)
+                        Label(recorder.audioStatus, systemImage: recorder.microphoneEnabled ? "mic" : "mic.slash")
+                            .accessibilityIdentifier("nightAudioStatus")
+                        if recorder.microphoneEnabled {
+                            Button("Stop microphone only") { recorder.stopMicrophone() }
+                                .foregroundStyle(.orange)
+                        }
                         DisclosureGroup("Live stream check") {
                             Text("RR intervals · " + recorder.intervals.summary(recorder.now))
                             Text("Notifications without RR · \(recorder.emptyPackets)")
@@ -94,6 +101,7 @@ struct NightView: View {
                         CalibrationPanel(recorder: recorder)
                         Button("Stop recording", role: .destructive) {
                             recorder.stop()
+                            captureAudio = false
                             load()
                             if !active.nap && readable { editing = morning() }
                         }
@@ -106,7 +114,15 @@ struct NightView: View {
                             Button("Forget saved calibration", role: .destructive) { recorder.forgetOrientation() }
                         }
                         Toggle("Nap", isOn: $nap)
-                        Button("Start silent recording") { recorder.start(nap: nap) }
+                        Toggle("Record sleep sounds", isOn: $captureAudio)
+                            .accessibilityIdentifier("captureSleepAudio")
+                        if captureAudio {
+                            Text("Records the iPhone microphone, including nearby voices, while you sleep. Audio stays on this phone unless you choose to share. Capture is limited to 12 hours and 1 GB of stored audio. Keep the phone nearby and charging; let anyone nearby know before recording.")
+                                .font(.caption)
+                        }
+                        Button(captureAudio ? "Start recording with microphone" : "Start silent recording") {
+                            recorder.start(nap: nap, audio: captureAudio)
+                        }
                     }
                     journalSection
                     Section("Recordings") {

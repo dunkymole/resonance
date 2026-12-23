@@ -259,6 +259,7 @@ struct NightReport: View {
 
     var body: some View {
         List {
+            NightAudioSection(night: night, files: NightAudioFiles(files: files, nightID: night.id))
             if let report {
                 let track = report.motion
                 Section("Recording summary") {
@@ -270,7 +271,12 @@ struct NightReport: View {
                     Button("Export recording to Files") {
                         Task {
                             do {
-                                document = try await Task.detached { try LocalJSON(report) }.value
+                                document = try await Task.detached { [night, files] in
+                                    var snapshot = report
+                                    let audio = NightAudioFiles(files: files, nightID: night.id).list()
+                                    snapshot.audioSegments = audio.isEmpty ? nil : audio
+                                    return try LocalJSON(snapshot)
+                                }.value
                                 exporting = true
                             } catch { exportFailed = true }
                         }

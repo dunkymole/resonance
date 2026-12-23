@@ -24,6 +24,7 @@ targets:
         SWIFT_VERSION: "5.0"
         INFOPLIST_FILE: App/Info.plist
         TARGETED_DEVICE_FAMILY: 1
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   NativeTests:
     type: bundle.unit-test
     platform: iOS

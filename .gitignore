@@ -17,3 +17,7 @@ Recording*.json
 Check-ins*.json
 phone.json
 __pycache__/
+
+# Private sleep microphone recordings and manifests
+*.m4a
+*.audioinfo

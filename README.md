@@ -24,7 +24,7 @@ This repository contains development builds. Store availability and physical str
 
 ## Data and privacy
 
-No account or automatic cross-device sync. Calibration recordings remain in the native app or browser IndexedDB. Clearing site data deletes browser recordings. Overnight recording and journal entries are optional and local to iPhone. Exports may contain individual measurements and personal notes. Manage exported copies separately. Keep recordings, device identifiers, signing files and private logs out of the repository and issue tracker. Use synthetic fixtures only.
+No account or automatic cross-device sync. Calibration recordings remain in the native app or browser IndexedDB. Clearing site data deletes browser recordings. Overnight recording, optional microphone audio and journal entries are local to iPhone. Microphone audio is off by default for each night, and is never uploaded automatically. Exports may contain individual measurements and personal notes. Manage exported copies separately. Keep recordings, device identifiers, signing files and private logs out of the repository and issue tracker. Use synthetic fixtures only.
 
 ## Documentation
 

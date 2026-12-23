@@ -159,3 +159,51 @@ final class OvernightUITests: XCTestCase {
         #endif
     }
 }
+
+extension OvernightUITests {
+    @MainActor func testOptInAndReviewSyntheticAudioWithoutMicPermission() {
+        #if DEBUG && targetEnvironment(simulator)
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["OVERNIGHT_UI_TEST"] = UUID().uuidString
+        app.launchEnvironment["OVERNIGHT_AUDIO_UI_TEST"] = "1"
+        app.launch()
+        let experiment = app.buttons["Overnight experiment"]
+        for _ in 0..<4 where !experiment.isHittable { app.swipeUp() }
+        experiment.tap()
+        let audioToggle = app.switches["captureSleepAudio"]
+        XCTAssertTrue(audioToggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(audioToggle.value as? String, "0")
+        if !audioToggle.isHittable { app.swipeUp() }
+        audioToggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertEqual(audioToggle.value as? String, "1")
+        let startWithMic = app.buttons["Start recording with microphone"]
+        for _ in 0..<2 where !startWithMic.isHittable { app.swipeUp() }
+        XCTAssertTrue(startWithMic.exists)
+        for _ in 0..<2 where !audioToggle.isHittable { app.swipeDown() }
+        audioToggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertEqual(audioToggle.value as? String, "0")
+        XCTAssertTrue(app.buttons["Start silent recording"].exists)
+        let row = app.buttons["nightRow"].firstMatch
+        for _ in 0..<4 where !row.isHittable { app.swipeUp() }
+        row.tap()
+        let library = app.buttons["sleepAudioLibrary"]
+        XCTAssertTrue(library.waitForExistence(timeout: 5))
+        library.tap()
+        let segment = app.buttons["sleepAudioSegment"].firstMatch
+        XCTAssertTrue(segment.waitForExistence(timeout: 5))
+        segment.tap()
+        let play = app.buttons["sleepAudioPlay"]
+        XCTAssertTrue(play.waitForExistence(timeout: 5))
+        play.tap()
+        XCTAssertTrue(app.buttons["sleepAudioPlay"].exists)
+        if play.label == "Pause" { play.tap() }
+        let back = app.buttons["Back 15 seconds"]
+        back.tap()
+        let clip = app.buttons["Prepare 30-second clip from here"]
+        for _ in 0..<3 where !clip.isHittable { app.swipeUp() }
+        clip.tap()
+        XCTAssertTrue(app.buttons["Share prepared clip"].waitForExistence(timeout: 12))
+        #endif
+    }
+}

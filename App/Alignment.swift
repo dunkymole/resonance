@@ -169,15 +169,17 @@ struct NightExport: Codable {
     var summary: NightSummary { NightSummary(windows: rr.windows, duration: night.duration) }
 
     var schema = 2
-    var provenance = "Polar HRS RR ticks (1/1024 s), contact absent if unsupported. H10 PMD ACC xyz mg at 25 Hz, final source ns per batch. Stamp wall = Unix ms, seconds = host monotonic. RR times estimated from arrival. Pose bins = 5 s, RR bins = 300 s from start. Missing metrics excluded. Unknown pose includes gaps. Axis events are calibration vectors. Before reusedAtSeconds, positions use a later fit and are provisional. RR uses contiguous accepted pairs only and 95% time and interval coverage."
+    var provenance = "Optional microphone segment metadata gives filename, wall/monotonic start and encoded duration; audio files are exported separately. Audio boundary and interruption events are not clinical events. Polar HRS RR ticks (1/1024 s), contact absent if unsupported. H10 PMD ACC xyz mg at 25 Hz, final source ns per batch. Stamp wall = Unix ms, seconds = host monotonic. RR times estimated from arrival. Pose bins = 5 s, RR bins = 300 s from start. Missing metrics excluded. Unknown pose includes gaps. Axis events are calibration vectors. Before reusedAtSeconds, positions use a later fit and are provisional. RR uses contiguous accepted pairs only and 95% time and interval coverage."
     var night: Night
     var events: [NightEvent]
     var motion: MotionTrack
     var rr: RRTrack
+    var audioSegments: [NightAudioSegment]?
 
-    init(night: Night, events: [NightEvent]) {
+    init(night: Night, events: [NightEvent], audioSegments: [NightAudioSegment]? = nil) {
         self.night = night
         self.events = events
+        self.audioSegments = audioSegments
         motion = MotionTrack(night: night, events: events)
         rr = RRTrack(night: night, events: events, motion: motion)
     }
